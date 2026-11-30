@@ -1,0 +1,1548 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卫戍协议 DPS 计算器 v1.00</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #070a0f;
+  --card: #0e1621;
+  --card-2: #0a1018;
+  --line: #1d2a3c;
+  --line-2: #141e2b;
+  --text: #e9eff8;
+  --muted: #93a5bb;
+  --dim: #5f7186;
+  --accent: #6ee7d8;
+  --accent-2: #7dd3fc;
+  --warm: #f5b971;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; padding: 30px 32px 72px; max-width: 1560px; min-height: 100vh;
+  background:
+    radial-gradient(900px 460px at 10% -8%, rgba(59,130,246,.16), transparent 62%),
+    radial-gradient(760px 420px at 94% -6%, rgba(45,212,191,.12), transparent 60%),
+    linear-gradient(180deg, #0a1018 0%, var(--bg) 46%, var(--bg) 100%);
+}
+::selection { background: rgba(110,231,216,.28); }
+h1, h2 { margin: 0; }
+small, .sub { color: var(--muted); }
+
+/* ── 顶部 ───────────────────────────────────────────── */
+.hero { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.brandline { display: flex; align-items: center; gap: 14px; }
+.mark {
+  width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
+  background: linear-gradient(140deg, rgba(110,231,216,.18), rgba(125,211,252,.08));
+  border: 1px solid #24414a; color: var(--accent); font-size: 18px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+}
+.kicker { font-size: 10.5px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; margin-bottom: 2px; }
+h1 { font-size: clamp(21px, 2.2vw, 28px); letter-spacing: -.015em; font-weight: 700; }
+.ver {
+  display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  color: #06231d; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-radius: 999px; padding: 2px 9px; vertical-align: middle; margin-left: 10px;
+}
+.sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  background: #0d1722; border: 1px solid var(--line-2); color: var(--muted);
+}
+.chip b { color: var(--accent); font-weight: 600; }
+.chip.warm b { color: var(--warm); }
+
+/* ── 顶部工具栏 ─────────────────────────────────────── */
+.glob {
+  display: grid; grid-template-columns: 1fr 1.5fr 1.15fr; gap: 18px 26px;
+  padding: 16px 20px; margin-bottom: 4px;
+  background: linear-gradient(180deg, rgba(17,26,39,.92), rgba(11,17,26,.92));
+  border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 30px 60px -46px #000, inset 0 1px 0 rgba(255,255,255,.035);
+}
+.group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.glabel { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.fields { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.glob label:not(.toggle) { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.glob select { min-width: 168px; }
+
+/* ── 页签 ───────────────────────────────────────────── */
+.tabs {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 2px;
+}
+.tab-btn {
+  flex: 0 0 auto; cursor: pointer; font: inherit; font-size: 13px;
+  padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: #0c141e; color: var(--muted);
+  transition: color .16s, background .16s, border-color .16s, transform .12s;
+}
+.tab-btn:hover { color: var(--text); background: #111c29; border-color: #2a3d55; }
+.tab-btn:active { transform: translateY(1px); }
+.tab-btn.active {
+  color: #04211c; font-weight: 700; border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 10px 24px -12px rgba(110,231,216,.65);
+}
+.pane { display: none; }
+.pane.active { display: block; animation: rise .22s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ── 两栏 ───────────────────────────────────────────── */
+.layout { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 18px; margin-top: 8px; align-items: start; }
+.panel {
+  background: linear-gradient(180deg, rgba(16,24,36,.96), rgba(10,16,24,.96));
+  border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 20px;
+  box-shadow: 0 34px 70px -56px #000, inset 0 1px 0 rgba(255,255,255,.03);
+}
+.layout > aside.panel {
+  position: sticky; top: 16px; max-height: calc(100vh - 32px) !important; overflow-y: auto;
+  scrollbar-width: thin;
+}
+.layout > aside.panel::-webkit-scrollbar { width: 8px; }
+.layout > aside.panel::-webkit-scrollbar-thumb { background: #1b2939; border-radius: 999px; }
+.panel h2 { display: flex; align-items: center; gap: 9px; font-size: 15px; margin-bottom: 14px; letter-spacing: .01em; }
+.panel h2::before { content: ""; width: 5px; height: 16px; border-radius: 3px; background: linear-gradient(180deg, var(--accent), var(--accent-2)); }
+
+/* ── 盟约行 / 控件 ──────────────────────────────────── */
+.ctl { padding: 9px 0; border-bottom: 1px solid var(--line-2); }
+.ctl:last-child { border-bottom: none; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toggle { display: inline-flex; align-items: center; cursor: pointer; font-size: 13px; user-select: none; }
+input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto;
+  width: 17px; height: 17px; margin: 0 9px 0 0; border-radius: 6px;
+  border: 1.5px solid #2b3f57; background: #0a1119; cursor: pointer; transition: .15s;
+}
+input[type=checkbox]:hover { border-color: #3d5a7a; }
+input[type=checkbox]:checked {
+  border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 0 4px rgba(110,231,216,.1);
+}
+input[type=checkbox]:checked::after {
+  content: ""; position: absolute; left: 5.5px; top: 2.5px; width: 4px; height: 8px;
+  border: solid #04211c; border-width: 0 2px 2px 0; transform: rotate(42deg);
+}
+input[type=checkbox]:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(110,231,216,.22); }
+input[type=number] {
+  width: 70px; padding: 5px 9px; border-radius: 9px; text-align: right;
+  background: var(--card-2); border: 1px solid #22334a; color: var(--text);
+  font: 600 13px/1.2 var(--mono);
+}
+input[type=number]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(110,231,216,.14); }
+input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 4px; margin: 9px 0 2px;
+  border-radius: 999px; cursor: pointer;
+  background: linear-gradient(90deg, rgba(110,231,216,.6), #1b2738);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); border: 2px solid #06110f;
+  box-shadow: 0 0 0 4px rgba(110,231,216,.12);
+}
+input[type=range]::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid #06110f;
+}
+select {
+  background: var(--card-2); color: var(--text); border: 1px solid #22334a; border-radius: 9px;
+  padding: 6px 10px; font: inherit; font-size: 13px;
+}
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(110,231,216,.14); }
+
+/* ── 指标卡 ─────────────────────────────────────────── */
+.metrics { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 12px; margin: 4px 0 16px; }
+.metric {
+  position: relative; padding: 14px 16px 15px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #0d1621, var(--card-2)); border: 1px solid var(--line-2);
+}
+.metric small { display: block; font-size: 11px; letter-spacing: .08em; color: var(--dim); }
+.metric strong {
+  display: block; margin-top: 6px; letter-spacing: -.02em;
+  font: 700 clamp(20px, 2.1vw, 27px)/1.12 var(--mono);
+}
+.metric:first-child strong { font-size: clamp(26px, 2.9vw, 34px); }
+.metric::after { content: ""; position: absolute; left: 0; right: 30%; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--accent), transparent); opacity: .45; }
+
+canvas {
+  width: 100%; height: 320px; display: block; margin-top: 4px; border-radius: 14px;
+  border: 1px solid var(--line-2);
+  background: radial-gradient(720px 260px at 50% -10%, #0d1a28, var(--card-2));
+}
+
+/* ── 说明区 ─────────────────────────────────────────── */
+[id$="-formula"] {
+  margin-top: 12px; padding: 14px 16px 15px; border-radius: 14px;
+  background: #0a1019; border: 1px solid var(--line-2);
+}
+[id$="-formula"] p { color: var(--muted); font-size: 12.6px; line-height: 1.75; }
+[id$="-info"] { font-size: 13px; letter-spacing: .01em; }
+
+/* ── 对比页 ─────────────────────────────────────────── */
+.cmp-row {
+  display: grid; grid-template-columns: 46px 132px minmax(90px, 1fr) 110px 110px 104px;
+  gap: 12px; align-items: center; padding: 9px 8px; border-radius: 10px;
+  border-bottom: 1px solid var(--line-2); font-variant-numeric: tabular-nums;
+}
+.cmp-row:last-child { border-bottom: none; }
+.cmp-row:not(.cmp-head):hover { background: rgba(125,211,252,.055); cursor: pointer; }
+.cmp-head { color: var(--dim); font-size: 11.5px; letter-spacing: .05em; border-bottom-color: var(--line); }
+.cmp-rank { color: var(--dim); text-align: right; font: 600 12px var(--mono); }
+.cmp-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-barwrap { background: var(--card-2); border: 1px solid var(--line-2); border-radius: 999px; height: 10px; overflow: hidden; }
+.cmp-bar { display: block; height: 100%; border-radius: 999px; }
+.cmp-num { text-align: right; font: 600 13px var(--mono); }
+#cmp-list { overflow-x: auto; }
+
+@media (max-width: 1120px) {
+  body { padding: 20px 16px 56px; }
+  .glob { grid-template-columns: 1fr 1fr; }
+  .layout { grid-template-columns: 1fr; }
+  .layout > aside.panel { position: static; max-height: none !important; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .glob { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .metrics { grid-template-columns: 1fr; }
+  canvas { height: 240px; }
+  .cmp-row { grid-template-columns: 34px 96px minmax(70px,1fr) 88px 88px 82px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<header class="hero">
+  <div class="brandline">
+    <div class="mark" aria-hidden="true">✦</div>
+    <div>
+      <div class="kicker">ARKNIGHTS / 卫戍协议</div>
+      <h1>DPS 计算器 <span class="ver">v1.00</span></h1>
+    </div>
+  </div>
+  <div class="sub">
+    <span class="chip"><b id="opcount">16</b> 名干员</span>
+    <span class="chip">全盟约</span>
+    <span class="chip">对比页</span>
+    <span class="chip">单文件离线可用</span>
+    <span class="chip"><b>4 人终极难度</b> 为默认数据</span>
+    <span class="chip warm"><b>含自选区</b> 改文件顶部 ① 区即可加人</span>
+  </div>
+</header>
+
+<div class="glob">
+  <div class="group">
+    <div class="glabel">敌人属性</div>
+    <div class="fields">
+      <label>防御 <input type="number" id="enemy-def" value="0" min="0" max="100000"></label>
+      <label>法抗 <input type="number" id="enemy-res" value="0" min="0" max="100"></label>
+      <label>生命 <input type="number" id="enemy-hp" value="6840000" min="0" max="99999999" style="width:104px;"></label>
+    </div>
+  </div>
+  <div class="group">
+    <div class="glabel">全队开关</div>
+    <div class="fields">
+      <label class="toggle"><input type="checkbox" id="p3"> 3精准</label>
+      <label class="toggle"><input type="checkbox" id="a3"> 3奥术</label>
+      <label class="toggle"><input type="checkbox" id="j2"> 2绝技（攻+30%）</label>
+      <label class="toggle"><input type="checkbox" id="j5"> 5绝技（技力−30%）</label>
+      <label class="toggle"><input type="checkbox" id="a50"> 突袭≥50 层（全队攻速+50）</label>
+    </div>
+  </div>
+  <div class="group">
+    <div class="glabel">预设与显示</div>
+    <div class="fields">
+      <label>Boss 预设 <select id="boss"></select></label>
+      <label class="toggle"><input type="checkbox" id="synclayers" checked> 层数一致化</label>
+      <label class="toggle"><input type="checkbox" id="cmode"> 对照模式（显示变化%）</label>
+    </div>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs"></nav>
+<div id="panes"></div>
+
+<script>
+const byId = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+const SV = (init, elite) => (window._ver ? elite : init);   // 技能倍率：初始=4级 / 精锐=7级
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ① 自选干员区 —— 想加干员，只改这一段；下面的 ② 引擎不用动
+   ───────────────────────────────────────────────────────────────────────────
+   普通干员填字段就行（引擎会按统一公式算）：
+     id / name / color   唯一短名 / 显示名 / 主题色
+     atk {init, elite}   面板攻击（游戏内"初始/精锐"两档）
+     iv                  攻击间隔（秒）
+     type                'phys' 物理 | 'arts' 法术 | 'true' 真实
+     segs                每次攻击的伤害段数（默认 1，每段独立吃护甲/法抗）
+     use / defaultOn     吃到的盟约（键名见 COV）、默认勾选的盟约
+     trait {atk, aspd, pierce}   天赋常数：攻击力加算 / 攻速 / 无视法抗
+     dot {mult, type}    每秒 攻击力×mult 的持续伤害
+     skill {mode, initSP, costSP, dur, atk, mult, segs, aspd, interval, shots, type, replacesAttack}
+   ───────────────────────────────────────────────────────────────────────────
+   机制特殊的干员（弹药、叠层、自伤、多段触发……）直接写 compute(s, d)，
+   写了它就会覆盖普通模板。s = 本页勾选状态（s.kaz 层数 / s._on.kaz 是否勾选 /
+   s._x.<extras.id> 额外勾选 / s._ver 0=初始 1=精锐）；d = 盟约汇总
+   （d.atkBonus 攻击力加算、d.dmgMult 增伤乘区、d.aspd 攻速）。
+   返回值：{ normalDPS, skillDPS, initSP, costSP, dur, atk, regen? }
+   ═══════════════════════════════════════════════════════════════════════════ */
+const CUSTOM = [
+  /* 新约能天使（卫戍协议 6 阶 · 拉特兰 · 协防干员） */
+  {
+    id: 'exu2', name: '新约能天使', color: '#ff7ac6',
+    atk: { init: 679, elite: 838 },          // 游戏内「初始 / 精锐」面板
+    iv: 1.3,                                 // PRTS：攻击速度 1.3s（游戏内显示"慢"）
+    type: 'phys',                            // 分支「怪杰」：物理伤害
+    use: ['fang', 'precise', 'ling', 'she', 'yan', 'arc'],   // 第一个决定曲线/999 层读数；协防不随层数成长，曲线会是平的（与原版暴躁铁皮一致）
+    defaultOn: ['fang'],                     // 阵营：协防干员（勾选后 ×1.2 / ×1.4）
+    extras: [{ id: 'radio', label: '火力电台：按自身 50 发弹药消耗触发轰炸', default: true }],
+    formula: [
+      '面板 679（初始）/ 838（精锐）＝ 游戏内截图；攻击间隔 1.3s；分支「怪杰」= 物理伤害',
+      '天赋「铳弹协约」：携带弹药类技能的干员攻击力 +13%（满潜能），对【拉特兰】干员效果翻倍 → 她自己吃 +26%，已并入面板',
+      '阵营「协防干员」：顶部勾选/本页勾选后进增伤乘区（普通 ×1.2 / 精锐 ×1.4）',
+      '技能「使命必达！」：自动回复手动触发、初始 22(4级)/25(7级)、消耗 35；攻击力 +15%/+20%，每次攻击变为 5 连击 × 115%/135%（五击独立减甲）',
+      '弹药 50 发、每次攻击消耗 5 发 → 10 次攻击后结束，所以技能实际持续＝10 × 攻击间隔（随攻速变化，不是固定时长）',
+      '投递坐标：开技能时对坐标处造成 250% 攻击力的物理溅射（每次技能 1 次）',
+      '天赋「火力电台」：每次弹药消耗 25%(4级)/35%(7级) 概率轰炸 150%/185% 攻击力物理（默认计入，按自身 50 发弹药消耗算；取消勾选可关掉）',
+      '精锐模组 GEE X：生命值高于 80% 时技力自然回复 +0.25/秒（精锐档已计入）',
+      '未计入：部署队友回 6 技力、生命流失、弹药打完后"可随时停止技能"的提前收招',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能每次攻击 5 段'
+    ],
+    compute(s, d) {
+      const ver = s._ver ? 1 : 0;
+      // 天赋「铳弹协约」：+13%，对拉特兰效果翻倍 → 自身 +26%（她自己就是拉特兰）
+      const atk = (ver ? 838 : 679) * (1 + d.atkBonus + 0.13 * 2);
+      const ni = interval20(1.3, d.aspd, 3);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+
+      // 技能：攻击力 +15%/+20%，每次攻击 5 连击 × 115%/135%（每击独立减甲）
+      const sAtk = atk * (1 + (ver ? 0.20 : 0.15));
+      const perAttack = 5 * applyDef(sAtk * (ver ? 1.35 : 1.15) * d.dmgMult);
+      const shots = 10;                          // 50 发 ÷ 每次攻击 5 发，打完结束
+      const dur = shots * ni;                    // 弹药限制：持续 = 攻击次数 × 攻击间隔
+
+      // 投递坐标：每次开技能一次 250% 物理溅射
+      const castDmg = applyDef(atk * 2.50 * d.dmgMult);
+
+      // 火力电台（可选）：按自身 50 发弹药消耗计；每发 25%/35% 概率 ×150%/185%，预计算伤害（不触发奥术）
+      let radioDPS = 0;
+      if (s._x.radio) {
+        const bombs = 50 * (ver ? 0.35 : 0.25);
+        const perBomb = applyDef(atk * (ver ? 1.85 : 1.50) * d.dmgMult);
+        radioDPS = bombs * perBomb / dur;
+      }
+
+      const skillDPS = (perAttack + arcExtra(5, sAtk)) * shots / dur + castDmg / dur + radioDPS;
+      return {
+        normalDPS: normalDPS, skillDPS: skillDPS,
+        initSP: ver ? 25 : 22, costSP: 35,
+        dur: Math.round(dur * 100) / 100,
+        atk: atk,
+        regen: ver ? 1.25 : 1     // 精锐模组 GEE X：生命>80% 时 +0.25/s
+      };
+    }
+  },
+  /* 霍尔海雅（卫戍协议 4 阶 · 中坚术师 · 精准 / 奥术）—— 同一页里切换技能1 / 技能2 */
+  {
+    id: 'holheyak', name: '霍尔海雅', color: '#a78bfa',
+    atk: { init: 578, elite: 701 },          // 游戏内「初始 / 精锐」面板
+    iv: 1.6,                                 // PRTS：攻击速度 1.6s（游戏内显示"慢"）
+    type: 'arts',                            // 分支「中坚术师」：法术伤害
+    use: ['precise', 'arc', 'ling', 'she', 'yan'],
+    defaultOn: ['precise', 'arc'],           // 盟约：精准 / 奥术
+    extras: [
+      { id: 'sk', label: '技能', type: 'select', value: 's1', top: true, options: [
+        { value: 's1', label: '技能1 · 但为求索（自动触发 8 技力）' },
+        { value: 's2', label: '技能2 · 群星逶迤（16s · 9 连发）' }
+      ] },
+      { id: 'air', label: '目标浮空/空中（天赋「传承终焉」攻击力 ×1.2）' }
+    ],
+    formula: [
+      '面板 578（初始）/ 701（精锐）＝ 游戏内截图；攻击间隔 1.6s；分支「中坚术师」= 法术伤害',
+      '天赋「传承终焉」：攻击空中目标时攻击力提升至 120% —— 用左侧勾选框切换；她自己的技能会把目标打浮空，可按覆盖率取舍',
+      '天赋「曾有羽翼」：范围内生命值 >80% 的敌人失重（无直接 DPS，未计入）',
+      '精锐模组 CCR X：无视目标 10 点法术抗性（仅精锐档生效，已计入）',
+      '盟约：精准（攻击力，随层数成长）/ 奥术（每段附伤），默认都勾选',
+      '技能1「但为求索」（自动触发，8 技力）：下次攻击额外一击 200%(4级)/240%(7级) 法伤。本页按「每秒回 1 技力 ÷ 8」折成额外 DPS，5绝技/装备回技力会自动生效；充能次数只影响爆发，不影响均值',
+      '技能2「群星逶迤」（手动触发，16s，初始 21(4级)/22(7级)、消耗 36/32）：攻击变为 9 连发，每发 27%(4级)/35%(7级) 攻击力法伤，随机目标 —— 对单 Boss 视为全中',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能2 每次攻击 9 段、技能1 额外一击 1 段'
+    ],
+    compute(s, d) {
+      const ver = s._ver ? 1 : 0;
+      const ni = interval20(1.6, d.aspd, 3);
+      if (ver) _resCut = Math.max(_resCut, 10);            // 精锐模组 CCR X：无视 10 法抗
+      const air = s._x.air ? 1.20 : 1.0;                   // 天赋「传承终焉」
+      const atk = (ver ? 701 : 578) * (1 + d.atkBonus) * air;
+      const normalDPS = (applyRes(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+
+      if (s._x.sk === 's2') {
+        // 技能2：16s，攻击变 9 连发 × 27%/35%
+        const mult = ver ? 0.35 : 0.27;
+        const perShot = applyRes(atk * mult * d.dmgMult);
+        const dur = 16;
+        const attacks = Math.max(1, Math.floor(dur / ni));
+        const skillDPS = (9 * perShot + arcExtra(9, atk)) * attacks / dur;
+        return { normalDPS: normalDPS, skillDPS: skillDPS,
+          initSP: ver ? 22 : 21, costSP: ver ? 32 : 36, dur: dur, atk: atk };
+      }
+
+      // 技能1：自动触发，8 技力一次，额外一击 200%/240%（按回技力折成均值）
+      const mult = ver ? 2.40 : 2.00;
+      const spMul = byId('j5').checked ? 0.7 : 1;          // 5绝技：技力消耗 -30%
+      const regen = 1 + (derive.eqRegen || 0);             // 装备「萨尔贡浓茶」等回技力
+      const rate = regen / (8 * spMul);                    // 每秒触发次数
+      const extraDPS = (applyRes(atk * mult * d.dmgMult) + arcExtra(1, atk)) * rate;
+      const total = normalDPS + extraDPS;
+      return { normalDPS: total, skillDPS: total, initSP: 0, costSP: 0, dur: 0, atk: atk };
+    }
+  },
+  /* 焰狐龙梓兰（卫戍协议 5 阶 · 重射手 · 协防干员）—— 只做技能3「龙之箭」 */
+  {
+    id: 'orchidv', name: '焰狐龙梓兰', color: '#7ad7ff',
+    atk: { init: 713, elite: 943 },          // 游戏内「初始 / 精锐」面板
+    iv: 1.6,                                 // PRTS 1.6s；精锐档面板显示"中等"，见 formula 说明
+    type: 'phys',                            // 分支「重射手」
+    use: ['fang', 'precise', 'ling', 'she', 'yan'],
+    defaultOn: ['fang'],                     // 盟约：协防干员
+    extras: [
+      { id: 'body', label: '目标体型（龙之箭判定次数）', type: 'select', value: 15, top: true, options: [
+        { value: 15, label: '大体型 · 15 段（其余 Boss，默认）' },
+        { value: 4, label: '小体型 · 4 段（假想敌铳 / 矩兽 / 假想敌鳍）' }
+      ] },
+      { id: 'pot', label: '天赋「强击瓶专家」已启动（接下来 50 次攻击 ×1.15）', default: true }
+    ],
+    formula: [
+      '面板 713（初始）/ 943（精锐）＝ 游戏内截图（5 阶）；分支「重射手」= 物理伤害',
+      '⚠️ 精锐截图攻击间隔显示"中等"、初始显示"慢"（PRTS 为 1.6s）：本页按精锐 1.3s / 初始 1.6s 处理，如与实测不符告诉我改',
+      '普攻：每轮 3 连击、每击 100% 攻击力，但 PRTS 特性备注写明「普通攻击伤害在计算防御/法抗后 ×33.3%」——已按 3×33.3%≈100% 计（相当于一轮约等于一次标准普攻）',
+      '天赋「强击瓶专家」：首次开启技能后 50 次攻击的攻击力提升至 115% —— 勾选框默认已启动，取消可看下限',
+      '天赋「翔虫机动」：再部署 -15s、可回原位部署并 +15% 攻击 30s（条件性，未计入）',
+      '技能3「龙之箭」：自动回复手动触发、蓄力 3s、初始 18(4级)/20(7级)、消耗 27/25、充能 1/2',
+      '蓄力期间仍在普攻，龙之箭在 3 秒末落下 → 技能期 DPS = 普攻 DPS + 龙之箭伤害 ÷ 3',
+      '龙之箭命中：每段 240%(4级)/300%(7级) 攻击力物理 + 30%/40% 攻击力法术；判定次数按体型：小体型（假想敌铳/矩兽/假想敌鳍）4 段、其余大体型 15 段（左上角下拉切换，默认大体型）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 3 段、龙之箭每段物理+法术各 1 段'
+    ],
+    compute(s, d) {
+      const ver = s._ver ? 1 : 0;
+      const iv = ver ? 1.3 : 1.6;            // 精锐面板显示"中等"，按 1.3s 处理
+      const ni = interval20(iv, d.aspd, 3);
+      const pot = s._x.pot ? 1.15 : 1;       // 强击瓶专家
+      const atk = (ver ? 943 : 713) * (1 + d.atkBonus) * pot;
+
+      // 普攻：三连击，每击 100% 攻击力；但 PRTS 特性备注：普通攻击伤害在计算防御/法抗后 ×33.3%
+      const normalDPS = (0.333 * 3 * applyDef(atk * d.dmgMult) + arcExtra(3, atk)) / ni;
+
+      // 龙之箭：蓄力 3 秒后射出；蓄力期间仍在普攻，所以技能期 = 普攻 + 龙之箭/3
+      const seg = Math.max(1, Math.min(20, Number(s._x.body) || 15));   // 体型 → 判定次数（小 4 / 大 15）
+      const phys = seg * applyDef(atk * (ver ? 3.00 : 2.40) * d.dmgMult);
+      const arts = seg * applyRes(atk * (ver ? 0.40 : 0.30) * d.dmgMult);
+      const dur = 3;                          // 蓄力时间
+      const burst = phys + arts + arcExtra(seg * 2, atk);
+      const skillDPS = normalDPS + burst / dur;
+      return { normalDPS: normalDPS, skillDPS: skillDPS,
+        initSP: ver ? 20 : 18, costSP: ver ? 25 : 27, dur: dur, atk: atk };
+    }
+  },
+  /* 予愿安洁莉娜（卫戍协议 5 阶 · 巡空者）—— 只做技能2「重力自定义」 */
+  {
+    id: 'angel2', name: '予愿安洁莉娜', color: '#ffd166',
+    atk: { init: 691, elite: 813 },          // 游戏内「初始 / 精锐」面板
+    iv: 1.5,                                 // PRTS：攻击速度 1.5s（游戏内显示"慢"）
+    type: 'phys',                            // 巡空者：普攻物理，技能期转法术
+    use: ['sira', 'precise', 'ling', 'she', 'yan'],
+    defaultOn: ['sira'],                     // 盟约按叙拉古填（她的隐藏势力），不对告诉我改
+    extras: [
+      { id: 'light', label: '目标天然重量 ≤3（天赋额外 30%→45%）', default: false }
+    ],
+    formula: [
+      '面板 691（初始）/ 813（精锐）＝ 游戏内截图（5 阶）；攻击间隔 1.5s；分支「巡空者」',
+      '天赋「飘浮大地之上」：攻击额外附加 30% 攻击力法术伤害；对重量 ≤3 的敌人改为 45%（满潜能值，勾选框切换）',
+      '起飞时使攻击范围内敌人失重 → 技能期目标视为重量 ≤3，故技能期按 45% 附加算',
+      '天赋「天穹间的舞步」：起飞状态的友方干员攻击力 +13% —— 她技能期自己起飞，所以技能期面板 ×1.13',
+      '技能2「重力自定义」：自动回复手动触发、22s、初始 17(4级)/20(7级)、消耗 32/29',
+      '技能期：攻击力 +105%/+135%、攻击间隔 -0.6/-0.8（1.5→0.9 或 0.7s）、伤害变法术、最多攻击 4/5 个目标（对单 Boss 只算 1 个）',
+      '奥术：只按主伤害那一段附加（天赋的法术附加伤害本身是"附加伤害"，不再触发奥术）'
+    ],
+    compute(s, d) {
+      const ver = s._ver ? 1 : 0;
+      const ni = interval20(1.5, d.aspd, 3);
+      const atk = (ver ? 813 : 691) * (1 + d.atkBonus);
+      const extraN = s._x.light ? 0.45 : 0.30;
+      const normalDPS = (applyDef(atk * d.dmgMult) + applyRes(atk * extraN * d.dmgMult) + arcExtra(1, atk)) / ni;
+
+      // 技能：起飞(+13% 天赋) + 攻击力加成 + 间隔缩短 + 转法术 + 目标失重(额外 45%)
+      const si = interval20(ver ? 0.7 : 0.9, d.aspd, 3);
+      const atkS = atk * 1.13 * (1 + (ver ? 1.35 : 1.05));
+      const per = applyRes(atkS * d.dmgMult) + applyRes(atkS * 0.45 * d.dmgMult) + arcExtra(1, atkS);
+      const hits = Math.max(1, Math.floor(22 / si));
+      return { normalDPS: normalDPS, skillDPS: per * hits / 22,
+        initSP: ver ? 20 : 17, costSP: ver ? 29 : 32, dur: 22, atk: atk };
+    }
+  }
+];
+
+/* ===== 公共结算 ===== */
+function applyDef(dmg) {
+  let def = Math.max(Number(byId('enemy-def').value) || 0, 0);
+  if (byId('p3').checked) def *= 0.7;
+  return Math.max(dmg - def, dmg * 0.05);
+}
+function applyRes(dmg) {
+  let res = Math.max(Number(byId('enemy-res').value) || 0, 0);
+  if (byId('p3').checked) res *= 0.7;
+  if (byId('a3').checked) res -= 30 + 0.05 * _arcL;   // 3奥术：每次受伤 −1，至多 −(30+0.05×层数)
+  res -= _resCut;                        // 灼燃爆条等临时减抗
+  res = Math.min(Math.max(res, 0), 100);
+  return Math.max(dmg * (1 - res / 100), dmg * 0.05);
+}
+/* ===== 奥术统一：每段独立附加 ===== */
+let _resCut = 0;   // 临时减抗（灼燃爆条 -20 等）
+let _boneM = 0;   // 骨刺刀：每段伤害额外附加 攻击力 x _boneM
+let _dmgM = 1;                                   // 当前页的「增伤乘区」（狙击镜/维多利亚/谢拉格…）
+let _arcR = 0;                                   // 每段奥术附伤倍率，update() 时按本页勾选刷新
+let _arcL = 0;                                   // 当前页奥术层数（3奥术减法抗用）
+function setArcR(st) { _arcR = st.on.arc ? (0.20 + 0.004 * st.L.arc) : 0; _arcL = st.L.arc; }   // 0 层勾选也有 20% 基础（用户确认）
+function arcExtra(segs, atk) {                    // segs 段，每段附加「攻击力 × 倍率」的法术伤害
+  if (!(segs > 0)) return 0;
+  let v = 0;
+  if (_arcR > 0) v += applyRes(atk * segs * _arcR * _dmgM);
+  if (_boneM > 0) v += applyRes(atk * segs * _boneM * _dmgM);   // 骨刺刀
+  return v;
+}
+function interval20(baseSec, aspd, minF) {
+  const s = Math.min(600, 100 + aspd) / 100;
+  return Math.max(minF || 3, Math.round(baseSec * 20 / s)) / 20;
+}
+const MIN_CYCLE = 2.2;      // 手动技能释放间隔下限：再快的迅捷也只能 2.2 秒一次
+function cycle120(nDPS, sDPS, initSP, costSP, dur, regen, refund, extra, overlap) {
+  const r = regen > 0 ? regen : 1;
+  if (!(costSP > 0)) return sDPS;
+  // 稳态平均：一轮 = 充能时间 + 技能时间，避免 120s 窗口取整造成台阶
+  const need = Math.max(0, costSP - (refund || 0)) / r;
+  if (overlap) {                       // 技能期与充能期重叠（强化一击类）
+    const c = Math.max(need, dur);
+    if (!(c > 0)) return sDPS;
+    return (nDPS * Math.max(0, c - dur) + sDPS * dur + (extra || 0)) / c;
+  }
+  const cyc = need + dur;
+  if (!(cyc > 0)) return sDPS;
+  return (nDPS * need + sDPS * dur + (extra || 0)) / cyc;
+}
+
+/* ===== 全部盟约（层数全局共享） ===== */
+const COV = {
+  kaz:    { label: '卡西米尔', atk: l => 0.50 + 0.01 * l },
+  iberia: { label: '伊比利亚' },   // 效果是持续法术伤害（在蓝毒的计算里），不提供攻击力
+  ley:    { label: '莱塔尼亚', atk: l => 0.30 + 0.01 * l },
+  arc:    { label: '奥术' },
+  us:     { label: '乌萨斯', atk: l => 0.35 + 0.0075 * l },
+  vis:    { label: '远见' },   // 给钱，不影响 DPS；攻速加成只有逻各斯自己吃
+  sira:   { label: '叙拉古', aspd: l => 25 + 0.8 * l },
+  assault:{ label: '突袭', atk: l => 0.25 + 0.01 * l },   // 50 层的 +50 攻速是全队的，已独立到顶部全局按钮
+  precise:{ label: '精准', atk: l => 0.10 + 0.012 * l },
+  yan:    { label: '炎', atk: l => 0.23 + 0.009 * l },
+  ling:   { label: '灵巧', aspd: l => 10 + l },
+  vic:    { label: '维多利亚', mult: l => 1.25 + 0.008 * l },
+  she:    { label: '谢拉格', mult: l => 1.35 + 0.01 * l },
+  swift:  { label: '迅捷' },
+  fang:   { label: '协防干员' },   // 效果在 derive 里按精锐判定（120%/140%）
+  sargon: { label: '萨尔贡（勾选自动+300攻速）', aspd: () => 300, flat: true }, // 勾选即 +300 攻速，不看层数
+};
+const KEYS = Object.keys(COV);
+const GEN = ['assault', 'precise', 'yan', 'ling', 'vic', 'she']; // 通用可勾选
+
+// 每次攻击的伤害段数 [普通, 技能]：骨刺刀等「每次造成伤害」类装备按段数结算
+const SEGS = { b: [1, 2], c: [1, 3], kx: [1, 3], ws: [1, 3], ll: [1, 4] };
+const MELEE_OPS = ['玛恩纳','火陈','赤刃明霄陈','仇白','佩佩','贝洛内','维娜·维多利亚','塔露拉'];
+const EQUIPS = [{"name":"维式重锤","tier":"Ⅰ","base":{"atk":0.15},"adv":{"atk":0.25},"desc":"【基础】攻击力+15%【进阶】攻击力+25%"},{"name":"源石溶剂","tier":"Ⅰ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】携带者每秒流失60点生命值，攻击力+40%【进阶】携带者每秒流失60点生命值，攻击力+60%"},{"name":"雪祀之衣","tier":"Ⅰ","base":{},"adv":{},"desc":"【基础】生命上限+15%，使携带者更不容易受到攻击且阻挡数-1【进阶】生命上限+25%，使携带者更不容易受到攻击且阻挡数-1"},{"name":"战栗维式重锤","tier":"Ⅱ","base":{"atk":0.2},"adv":{"atk":0.35},"desc":"【基础】攻击力+20%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒【进阶】攻击力+35%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒"},{"name":"萨尔贡浓茶","tier":"Ⅱ","base":{"regen":0.15},"adv":{"regen":0.25},"desc":"【基础】技力自然回复速度+0.15/秒【进阶】技力自然回复速度+0.25/秒"},{"name":"聚合急救箱","tier":"Ⅱ","base":{},"adv":{},"desc":"【基础】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其35%最大生命值【进阶】攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其50%最大生命值"},{"name":"灵巧涡轮手套","tier":"Ⅱ","base":{"aspd":2},"adv":{"aspd":3},"desc":"【基础】部署后每秒攻击速度+2（最多叠加20次），受到伤害时失去该效果【进阶】部署后每秒攻击速度+3（最多叠加20次），受到伤害时失去该效果"},{"name":"叙拉古正装","tier":"Ⅲ","base":{"aspd":15},"adv":{"aspd":25},"desc":"【基础】攻击速度+15，携带者部署方向左右两侧的我方干员攻击速度+10【进阶】攻击速度+25，携带者部署方向左右两侧的我方干员攻击速度+15"},{"name":"精准狙击镜","tier":"Ⅲ","base":{"far":{"dist":3,"mult":0.3}},"adv":{"far":{"dist":3,"mult":0.5}},"desc":"【基础】攻击距离自身3格及以上的目标时，伤害提高30%【进阶】攻击距离自身3格及以上的目标时，伤害提高50%"},{"name":"炎国短刀","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每开启一次技能，获得5%的攻击力加成（最多叠加10次）【进阶】每开启一次技能，获得8%的攻击力加成（最多叠加10次）"},{"name":"迅捷作战粮","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】部署时，获得3点技力；每有一个同盟约的其他干员，额外获得3点技力【进阶】部署时，获得6点技力；每有一个同盟约的其他干员，额外获得6点技力"},{"name":"阿戈尔重刃","tier":"Ⅲ","base":{"atk":0.4},"adv":{"atk":0.6},"desc":"【基础】攻击力+40%，攻击速度-10【进阶】攻击力+60%，攻击速度-10"},{"name":"奥术法阵","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】法术抗性+20，攻击使目标失去特殊能力5秒【进阶】法术抗性+30，攻击使目标失去特殊能力5秒"},{"name":"坚固维式重锤","tier":"Ⅲ","base":{"atk":0.25},"adv":{"atk":0.45},"desc":"【基础】攻击力+25%；首次受到致命伤害时生命值不低于1，持续8秒【进阶】攻击力+45%；首次受到致命伤害时生命值不低于1，持续8秒"},{"name":"加速维式重锤","tier":"Ⅲ","base":{"atk":0.25,"aspd":30},"adv":{"atk":0.45,"aspd":30},"desc":"【基础】攻击力+25%；攻击速度+30【进阶】攻击力+45%；攻击速度+30"},{"name":"突袭手雷","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】每次部署后的10秒内，攻击时使目标晕眩2秒【进阶】每次部署后的15秒内，攻击时使目标晕眩2秒"},{"name":"乌萨斯呼吸器","tier":"Ⅲ","base":{"atk":0.2},"adv":{"atk":0.3},"desc":"【基础】阻挡数+1，攻击力+20%，每次再部署时上述加成效果叠加（最多叠加2次）【进阶】阻挡数+1，攻击力+30%，每次再部署时上述加成效果叠加（最多叠加3次）"},{"name":"多功能补剂","tier":"Ⅲ","base":{},"adv":{},"desc":"【基础】携带者每次造成伤害时，自身所属已激活盟约临时层数+1（每场战斗最多叠加12层）【进阶】携带者每次造成伤害时，自身所属已激活盟约临时层数+2（每场战斗最多叠加24层）"},{"name":"伊比利亚骨刺刀","tier":"Ⅲ","base":{"bone":{"times":1,"mult":0.25}},"adv":{"bone":{"times":2,"mult":0.25}},"desc":"【基础】携带者每次造成伤害时，额外造成1次相当于自身攻击力25%的法术伤害【进阶】携带者每次造成伤害时，额外造成2次相当于自身攻击力25%的法术伤害"},{"name":"蜂鸣器","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】更容易受到攻击，生命上限+40%【进阶】更容易受到攻击，生命上限+60%"},{"name":"伪装服","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】首次受到伤害后获得隐匿，持续15秒【进阶】首次受到伤害后获得隐匿，持续25秒"},{"name":"卡西米尔竞技旗","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】部署后15秒内造成的伤害提升至135%，随后逐渐衰减【进阶】部署后15秒内造成的伤害提升至160%，随后逐渐衰减"},{"name":"灼燃维式重锤","tier":"Ⅳ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成法术伤害时附带相当于10%伤害的灼燃损伤【进阶】攻击力+50%；造成法术伤害时附带相当于10%伤害的灼燃损伤"},{"name":"护盾无人机","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】治疗时有10%概率使目标获得1层护盾（最多1层）【进阶】治疗时有15%概率使目标获得1层护盾（最多1层）"},{"name":"莱塔尼亚小鼓","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者攻击范围内每次有单位被击倒时回复2技力【进阶】携带者攻击范围内每次有单位被击倒时回复4技力"},{"name":"谢拉格不融冰","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】造成伤害时有12%概率对目标施加1.5秒的寒冷【进阶】造成伤害时有20%概率对目标施加1.5秒的寒冷"},{"name":"可靠怀表","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础】携带者技能开启所需技力-20%，但技能期间攻击速度-25%【进阶】携带者技能开启所需技力-40%，但技能期间攻击速度-25%"},{"name":"驱逐者警棍","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】携带者对受到晕眩、冻结、恐惧等异常效果影响的敌人造成的伤害提升30%，若与“驱逐者瓦斯”同时持有则组合为“驱逐者防暴装备”"},{"name":"动能单手弩","tier":"Ⅳ","base":{"roll":{"p":0.3,"mult":1.3}},"adv":{"roll":{"p":0.3,"mult":1.3}},"desc":"【基础&进阶】造成伤害时有30%概率使该次攻击力提升至130%；若与“动能加速器”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之喙","tier":"Ⅳ","base":{},"adv":{},"desc":"【基础&进阶】每次造成伤害时回复相当于造成伤害5%的生命值；若与“汲取者之心”同时持有则组合为“汲取者之镰”"},{"name":"双模机械臂","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害【进阶】攻击力+50%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害"},{"name":"电流维式重锤","tier":"Ⅴ","base":{"atk":0.3},"adv":{"atk":0.5},"desc":"【基础】攻击力+30%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性【进阶】攻击力+50%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性"},{"name":"佣兵名牌","tier":"Ⅴ","base":{"atk":0.06},"adv":{"atk":0.12},"desc":"【基础】每有一种激活的盟约，使携带者攻击力+6%、生命上限+6%（最多叠加8次）【进阶】每有一种激活的盟约，使携带者攻击力+12%、生命上限+12%（最多叠加8次）"},{"name":"瓶装烈性反应","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础】携带者对处于元素爆发状态的敌人造成的伤害额外增加30%【进阶】携带者对处于元素爆发状态的敌人造成的伤害额外增加50%"},{"name":"驱逐者瓦斯","tier":"Ⅴ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，若与“驱逐者警棍”同时持有则组合为“驱逐者防暴装备”"},{"name":"天马之枪","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】攻击力+50%，若与“天马之盔”同时持有则组合为“天马之耀”"},{"name":"动能加速器","tier":"Ⅵ","base":{"stack":{"per":2,"max":60}},"adv":{"stack":{"per":2,"max":60}},"desc":"【基础&进阶】每次攻击或治疗时攻击速度+2（最高60层）；若与“动能单手弩”同时持有则组合为“动能轰击弩”"},{"name":"汲取者之心","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0）；若与“汲取者之喙”同时持有则组合为“汲取者之镰”"},{"name":"终极维式重锤","tier":"Ⅵ","base":{},"adv":{},"desc":"【基础&进阶】携带者获得当前场上所有维式重锤特殊效果，且每有一种带有特殊效果的维式重锤自身攻击力额外+20%"},{"name":"动能轰击弩","tier":"Ⅵ","base":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"adv":{"stack":{"per":2,"max":60},"roll":{"p":0.3,"mult":1.3},"proc":{"p":0.3,"mult":1.0}},"desc":"【基础&进阶】造成伤害时有30%概率使攻击力提升至130%；每次攻击后攻击速度+2（最高60层），攻击速度叠加达到上限后每次攻击时有30%概率对攻击范围内随机敌人造成自身攻击力100%的范围物理伤害"},{"name":"汲取者之镰","tier":"Ⅵ","base":{"atk":0.3,"aspd":30},"adv":{"atk":0.3,"aspd":30},"desc":"【基础&进阶】攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0），每次造成伤害时回复相当于造成伤害5%的生命值；携带者处于技能期间时上述效果翻倍且自身无法被治疗"},{"name":"驱逐者防暴装备","tier":"Ⅵ","base":{},"adv":{},"desc":"【基础&进阶】携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，且对受这类异常状态影响的敌人造成伤害提升30%；携带者处于技能期间时，每次施加这类异常状态时有50%概率将其传递给附近另一名敌人"},{"name":"天马之耀","tier":"Ⅵ","base":{"atk":0.5},"adv":{"atk":0.5},"desc":"【基础&进阶】生命上限+60%，每秒恢复8%最大生命值；攻击力+50%，造成伤害时额外造成攻击力30%真实伤害"}];
+
+const VER = {"仇白":{"init":{"atk":639,"iv":1.3},"elite":{"atk":778,"iv":1.3}},"烛煌":{"init":{"atk":612,"iv":1.6},"elite":{"atk":779,"iv":1.6}},"佩佩":{"init":{"atk":1083,"iv":1.8},"elite":{"atk":1307,"iv":1.8}},"真言":{"init":{"atk":641,"iv":1.6},"elite":{"atk":818,"iv":1.6}},"雪猎":{"init":{"atk":831,"iv":1.6},"elite":{"atk":1013,"iv":1.6}},"圣聆初雪":{"init":{"atk":790,"iv":2.0},"elite":{"atk":931,"iv":2.0}},"浊心斯卡蒂":{"init":{"atk":441,"iv":1.3},"elite":{"atk":522,"iv":1.3}},"贝洛内":{"init":{"atk":490,"iv":0.78},"elite":{"atk":616,"iv":0.78}},"荒芜拉普兰德":{"init":{"atk":316,"iv":1.3},"elite":{"atk":392,"iv":1.3}},"玛恩纳":{"init":{"atk":331,"iv":1.2},"elite":{"atk":390,"iv":1.2}},"维伊":{"init":{"atk":1142,"iv":3},"elite":{"atk":1405,"iv":3}},"塔露拉":{"init":{"atk":817,"iv":1.2},"elite":{"atk":914,"iv":1.2}},"蓝毒":{"init":{"atk":460,"iv":1},"elite":{"atk":576,"iv":1}},"艾雅法拉":{"init":{"atk":588,"iv":1.6},"elite":{"atk":713,"iv":1.6}},"空弦":{"init":{"atk":470,"iv":1.0},"elite":{"atk":562,"iv":1.0}},"逻各斯":{"init":{"atk":641,"iv":1.6},"elite":{"atk":791,"iv":1.6}},"维什戴尔":{"init":{"atk":641,"iv":2.1},"elite":{"atk":767,"iv":2.1}},"维娜·维多利亚":{"init":{"atk":601,"iv":1.25},"elite":{"atk":726,"iv":1.25}},"奥尔佳":{"init":{"atk":563,"iv":1.05},"elite":{"atk":660,"iv":1.05}},"黑键":{"init":{"atk":1247,"iv":3.0},"elite":{"atk":1525,"iv":3.0}},"鸿雪":{"init":{"atk":741,"iv":1.6},"elite":{"atk":977,"iv":1.6}},"暴躁铁皮":{"init":{"atk":760,"iv":1.6},"elite":{"atk":903,"iv":1.6}},"赤刃明霄陈":{"init":{"atk":596,"iv":1.25},"elite":{"atk":723,"iv":1.25}}};
+
+/* ===== 干员：use = 该干员吃到的盟约 ===== */
+const OPS = [
+  { id: 'm', name: '玛恩纳', color: '#77dcc6', use: ['kaz', ...GEN, 'sira', 'arc'],
+    defaultOn: ['kaz'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const tri = true; // 默认精锐（三连）
+      const kz = (s._on && s._on.kaz) ? s.kaz : 0;
+      const base = (VER['玛恩纳'] ? VER['玛恩纳'][s._ver ? 'elite' : 'init'].atk : (tri ? 390 : 331)) + Math.floor(kz / 5) * (tri ? 20 : 10);
+      const atk = base * (1 + d.atkBonus + 2.0) * 1.1;
+      const si = interval20(1.2, d.aspd, 3);
+      const hits = Math.floor(26 / si);
+      const tr = (atk * SV(0.10, 0.11) + (s._x.kaz6 ? atk * 0.65 : 0)) * d.dmgMult;
+      // 奥术：每次技能攻击 2 段（物理 + 真伤）
+      return { normalDPS: 0, skillDPS: ((applyDef(atk * SV(1.25, 1.50) * d.dmgMult)) + tr + arcExtra(2, atk)) * hits / 26,
+        initSP: tri ? 20 : 15, costSP: tri ? 45 : 50, dur: 26, atk };
+    },
+    formula: ['面板 = (390 + 20×floor(卡西米尔/5)) × (1 + 解放者200% + 攻击类盟约%) × 1.1',
+      '解放者：技能未开启不攻击（真空期 0）；攻速上限 600%；突袭 50 层的 +50 攻速已独立成顶部全局按钮（全队生效）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；本干员每次技能攻击 2 段（物理 + 真伤）'] },
+  { id: 'b', name: '蓝毒', color: '#b48cff', use: ['iberia', ...GEN, 'arc'],
+    defaultOn: ['iberia'],
+    auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const ib = (s._on && s._on.iberia) ? s.iberia : 0;
+      // 作战能力（本干员专属）：伊比利亚每层 +1% 攻击力
+      const atk = (VER['蓝毒'] ? VER['蓝毒'][s._ver ? 'elite' : 'init'].atk : 576) * (1 + d.atkBonus + 0.01 * ib);
+      const dot = 75; // 神经毒素 75/s（默认常开）；伊比利亚的持续伤害由通用逻辑统一附加
+      const ni = interval20(1.0, d.aspd, 3);
+      // 奥术：直伤 1 段/次 + 毒 DoT 整条每秒 1 段（不随层数/6伊增加段数）
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni + dot + arcExtra(1, atk);
+      // 二重射击（攻击回复，每 3 次攻击触发）：额外 155% 物理
+      const extra = applyDef(atk * SV(1.40, 1.55) * d.dmgMult);
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 3, dur: 0, atk, regen: 1 / ni };
+    },
+    formula: ['面板 = 576 × (1 + 攻击类盟约% + 作战能力：伊比利亚每层 +1%)',
+      '直伤：每 3 次攻击附加 155%；伊比利亚（需勾选，任意干员通用）：每秒受 层数×(11%+0.06%/层)×攻击力 的持续法术伤害（最多 10 层，按攻击间隔折算；6伊 ×2）+ 神经毒素 75/s（默认常开）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；直伤 1 段 + 毒 DoT 每秒 1 段（不随层数增加）'] },
+  { id: 'x', name: '艾雅法拉', color: '#ffb079', use: ['ley', 'arc', ...GEN],
+    defaultOn: ['ley'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const arcL = (s._on && s._on.arc) ? s.arc : 0;
+      const leyL = (s._on && s._on.ley) ? s.ley : 0;
+      // 作战能力（本干员专属）：莱塔尼亚/奥术每层 +1% 攻击力、+0.02/s 技力回复
+      const atk = (VER['艾雅法拉'] ? VER['艾雅法拉'][s._ver ? 'elite' : 'init'].atk : 713) * (1 + d.atkBonus + 0.14 + 0.01 * (leyL + arcL));
+      const sk = atk + (VER['艾雅法拉'] ? VER['艾雅法拉'][s._ver ? 'elite' : 'init'].atk : 713) * SV(0.70, 0.85);
+      const si = interval20(0.5, d.aspd, 3), ni = interval20(1.6, d.aspd, 3);
+      const hits = Math.floor(15 / si);
+      // 奥术：每段独立附加（普攻 1 段、火山每次 1 段）
+      return { normalDPS: (applyRes(atk * d.dmgMult) + arcExtra(1, atk)) / ni,
+        skillDPS: (applyRes(sk * d.dmgMult) + arcExtra(1, sk)) * hits / 15,
+        initSP: 51, costSP: 80, dur: 15, atk, regen: 1 + 0.02 * (leyL + arcL) };
+    },
+    formula: ['面板 = 713 × (1 + 攻击类盟约% + 炎息14% + 作战能力：莱塔尼亚/奥术每层 +1%)；火山技能 +85% 攻（加算）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)，普攻 1 段、火山 1 段；技力回复 1 + 0.02×(莱塔尼亚+奥术)/秒'] },
+  { id: 'v', name: '维伊', color: '#ff7b9c', use: ['us', ...GEN, 'sira', 'arc'],
+    defaultOn: ['us'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atkBase = (VER['维伊'] ? VER['维伊'][s._ver ? 'elite' : 'init'].atk : 1405) * (1 + d.atkBonus + 0.10);
+      const usL = (s._on && s._on.us) ? s.us : 0;   // 作战能力：乌萨斯每层 +1 攻速
+      const dot = 540; // 战争技艺 DoT 默认常开（90/s × 6 层）
+      // 奥术：直伤 1 段/次；DoT 整条每秒 1 段（不随层数增加）
+      const arcDot = arcExtra(1, atkBase);
+      let st = 0, t = 0, dmg = 0, n = 0;
+      while (t < 28 && n++ < 300) {
+        const a = atkBase * (1 + SV(0.09, 0.11) * st);
+        dmg += applyRes(a * d.dmgMult) + arcExtra(1, a); st = Math.min(st + 1, SV(8, 9));
+        t += interval20(2.5, d.aspd + 30 + SV(6, 7) * st + usL, 3);
+      }
+      const ni = interval20(3.0, d.aspd + 30 + usL, 3);
+      return { normalDPS: (applyRes(atkBase * d.dmgMult) + arcExtra(1, atkBase)) / ni + dot + arcDot, skillDPS: dmg / 28 + dot + arcDot, initSP: 6, costSP: 34, dur: 28, atk: atkBase };
+    },
+    formula: ['面板 = 1405 × (1 + 攻击类盟约% + 转置10%)',
+      '技能 Lv7：间隔 2.5s，每次攻击 +11% 攻 / +7 攻速（最多 9 层），28s；战争技艺 DoT 90/s×6 层（默认常开）；作战能力：乌萨斯每层 +1 攻速',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；直伤 1 段/次 + DoT 每秒 1 段（不随层数增加）'] },
+  { id: 'c', name: '火陈', color: '#ff6b6b', use: ['yan', ...GEN, 'arc'],
+    defaultOn: ['yan'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['赤刃明霄陈'] ? VER['赤刃明霄陈'][s._ver ? 'elite' : 'init'].atk : 596) * (1 + d.atkBonus + 0.13);
+      const si = interval20(1.25, d.aspd + 13 + 8 + 60, 4);
+      const ni = interval20(1.25, d.aspd + 13 + 8, 4);
+      const weak = (x) => Math.max(applyDef(x), applyRes(x));
+      const hits = Math.floor(20 / si);
+      // 每次攻击：3 次 × 180%，实际仍按弱点伤害结算（物理/法术取高）；剑气忽略不计
+      const perAttack = weak(atk * SV(1.65, 1.80) * 3 * d.dmgMult);
+      // 奥术：每段独立附加（普攻 1 段；技能每次攻击 3 段）
+      return { normalDPS: (weak(atk * d.dmgMult) + arcExtra(1, atk)) / ni,
+        skillDPS: (perAttack + arcExtra(3, atk)) * hits / 20,
+        initSP: 15, costSP: 28, dur: 20, atk };
+    },
+    formula: ['面板 = 723 × (1 + 攻击类盟约% + 形意洞照13%)',
+      '弱点伤害：自动取物理/法术较高者；军师的手段 18s、攻速+60、3 段×170%；剑气 5.5×攻击',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能每次攻击 3 段'] },
+  { id: 'l', name: '逻各斯', color: '#71aaff', use: ['vis', 'arc', ...GEN],
+    defaultOn: ['vis', 'arc'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const arcL = (s._on && s._on.arc) ? s.arc : 0;
+      const visL = (s._on && s._on.vis) ? s.vis : 0;
+      const atk = (VER['逻各斯'] ? VER['逻各斯'][s._ver ? 'elite' : 'init'].atk : 791) * (1 + d.atkBonus);
+      const trait = 2 * Math.floor((visL + arcL) / 3);   // 远见的攻速只有逻各斯吃（其他人只吃给钱）
+      const si = interval20(1.6, d.aspd + trait, 3);
+      const evo = 0.4 * 0.7 * 2;
+      const hits = Math.floor(30 / si);
+      // 奥术：每段独立附加（普攻 1 段、技能每次 1 段）
+      return { normalDPS: (applyRes((atk + 165 + evo * atk) * d.dmgMult) + arcExtra(1, atk)) / si,
+        skillDPS: (applyRes(((atk * SV(2.6, 3.2)) + 165 + evo * atk * SV(2.6, 3.2)) * d.dmgMult) + arcExtra(1, atk)) * hits / 30,
+        initSP: 18, costSP: 45, dur: 30, atk, regen: 1 + 1 / si };
+    },
+    formula: ['面板 = 791 × (1 + 攻击类盟约%)；延异视阈 技能伤害 +220%',
+      '攻速 = 2×floor((远见+奥术)/3) + 灵巧（远见的攻速只有逻各斯吃，其他人只吃给钱）；殂魂具辞 +165；语汇演化 40%×70%×2',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)，普攻 1 段、技能 1 段'] },
+  { id: 'e', name: '贝洛内', color: '#ffd166', use: ['sira', 'assault', ...GEN, 'arc'],
+    defaultOn: ['sira'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['贝洛内'] ? VER['贝洛内'][s._ver ? 'elite' : 'init'].atk : 616) * (1 + 0.02 * Math.floor((s.sira + s.assault) / 3) + d.atkBonus);
+      const aspd = 10 + (25 + 0.8 * s.sira);
+      const si = interval20(0.78, d.aspd + aspd + SV(40, 60), 3);
+      const ni = interval20(0.78, d.aspd + aspd, 3);
+      const hits = Math.floor(18 / si);
+      const s6 = (s._x.sira6 && s._on.sira) ? (800 + 10 * s.sira) : 0;
+      // 奥术：每段独立附加（1 段/次攻击）
+      return { normalDPS: (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni + s6, skillDPS: (applyDef(atk * SV(1.55, 1.70) * d.dmgMult) + arcExtra(1, atk)) * hits / 18 + s6, initSP: 14, costSP: 26, dur: 18, atk };
+    },
+    formula: ['面板 = 616 × (1 + 攻击类盟约% + 2%×floor((叙拉古+突袭)/3))',
+      '叙拉古攻速 25+0.8/层；斗士 +10；军师的手段 18s、攻速+60、170%',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)，1 段/次攻击'] },
+  { id: 'zh', name: '烛煌', color: '#ff9f43',
+    use: ['yan', 'vic', 'assault', 'precise', 'ling', 'she', 'arc'],
+    defaultOn: ['yan', 'vic'],
+    swift: true,                       // 天生迅捷干员：默认回技力，不显示勾选框
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const on = !!s._x.burst;
+      _resCut = on ? 20 : 0;   // 灼燃爆条：10 秒内敌方法抗 -20
+      const atk = (VER['烛煌'] ? VER['烛煌'][s._ver ? 'elite' : 'init'].atk : 779) * (1 + d.atkBonus + (on ? 0.10 : 0)); // 熔点引爆：10s 内攻击 +10%
+      const ni = interval20(1.6, d.aspd, 3);
+      const burstDPS = on ? (atk * 4.20 + 7000) / 10 : 0; // 每 10s 爆发：420%攻 + 7000 元素（真实伤害）
+      const skAtk = atk * (1 + SV(0.70, 0.85));
+      const ssi = interval20(0.3, d.aspd, 3); // 攻击间隔 -1.3（1.6 → 0.3s）
+      // 奥术：每段独立附加（主攻 1 段；爆条时元素 70% 再 1 段）
+      const arcSegs = on ? 2 : 1;
+      // 70% 元素伤害 = 真实伤害（无视防御/法抗）；不爆条则不触发
+      const perShot = applyRes(skAtk * (on ? 1.10 : 1) * d.dmgMult) + (on ? skAtk * SV(0.60, 0.70) : 0);
+      return { normalDPS: (applyRes(atk * (on ? 1.10 : 1) * d.dmgMult) + arcExtra(arcSegs, atk)) / ni + burstDPS,
+        skillDPS: (perShot + arcExtra(arcSegs, skAtk)) / ssi + burstDPS, initSP: 16, costSP: 34, dur: Math.ceil(ssi * 21), atk };
+    },
+    formula: ['面板 = 779 × (1 + 攻击类盟约% + 熔点引爆10%)；技能3 +85% 攻',
+      '技能3：+85% 攻、间隔 -1.3（1.6→0.3s）、21 发；爆条时 +10% 攻、伤害 ×1.1、额外 70% 元素（真实伤害）、每 10s 一次 420%攻+7000 元素',
+      '灼燃爆条：10 秒内敌方法抗 -20（直接加算）、立即 7000 元素伤害；爆条期间烛煌法伤部分吃这 -20',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；主攻 1 段，爆条时元素 70% 再 1 段（共 2 段）',
+      '天生迅捷干员：技能结束概率回技力默认生效（页面不显示迅捷勾选框）'] },
+  { id: 'qb', name: '仇白', color: '#9be15d',
+    use: ['yan', 'assault', 'precise', 'ling', 'she', 'arc'],
+    defaultOn: ['yan'],
+    auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['仇白'] ? VER['仇白'][s._ver ? 'elite' : 'init'].atk : 778) * (1 + d.atkBonus);
+      const ni = interval20(1.3, d.aspd, 3);
+      const bound = !!s._x.bound;
+      const phys = applyDef(atk * d.dmgMult);                                   // 物理 100%
+      const arts = applyRes(atk * (0.10 + (bound ? 0.40 : 0)) * d.dmgMult);      // 附魔 10% + 入隙 40%
+      const normalDPS = (phys + arts) / ni;
+      // 奥术：每段独立附加，一轮 6 段（4 次普攻×1 段 + 留羽 2 段）；模组 10% 是「预计算附加」，不单独触发
+      const arcHits = 4 * 1 + 2;
+      const extra = applyRes(atk * SV(2.10, 2.40) * d.dmgMult) + arcExtra(arcHits, atk);
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 5, dur: 0, atk, regen: 1 / ni };
+    },
+    formula: ['面板 = 778 × (1 + 攻击类盟约%)',
+      '普攻：物理 100% + 模组附加 10%（预计算，不触发奥术）+ 入隙 40%（束缚/停顿）；留羽：每 5 次攻击触发 240% 法伤（攻击回复）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；一轮 6 段（4 次普攻×1 段 + 留羽 2 段；模组 10% 附加不触发）'] },
+  { id: 'pp', name: '佩佩', color: '#ff8fab',
+    use: ['yan', 'sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
+    defaultOn: ['sargon'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['佩佩'] ? VER['佩佩'][s._ver ? 'elite' : 'init'].atk : 1307) * (1 + d.atkBonus + 0.16); // 弥漫莲香：近卫 +16%
+      const ni = interval20(1.8, d.aspd, 3);
+      // 奥术：每段独立附加（普攻 1 段、技能每次攻击 1 段）
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      // 技能：40s、+180% 攻、每次攻击额外 +16%（最多 4 层）、间隔略微增大（暂按 2.0s）
+      const si = interval20(2.0, d.aspd, 3);
+      let t = 0, dmg = 0, n = 0;
+      while (t < 40 && n++ < 200) {
+        const stacks = Math.min(4, n);
+        const atkNow = atk * (1 + SV(1.50, 1.80) + SV(0.13, 0.16) * stacks);
+        const a = atkNow * (s._x.splash ? 1.15 : 1);
+        dmg += applyDef(a * d.dmgMult) + arcExtra(1, atkNow);
+        t += si;
+      }
+      return { normalDPS, skillDPS: dmg / 40, initSP: 32, costSP: 51, dur: 40, atk };
+    },
+    formula: ['面板 = 1307 × (1 + 攻击类盟约% + 弥漫莲香16%)',
+      '技能：40s、+180% 攻、每次攻击 +16%（最多 4 层）；萨尔贡按钮给 +300 攻速',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)，1 段/次攻击'] },
+  { id: 'zy', name: '真言', color: '#a0e7e5',
+    use: ['sargon', 'assault', 'precise', 'ling', 'she', 'arc'],
+    defaultOn: ['sargon'],
+    auto: true,   // 蓝毒/仇白/真言：攻击回复、自动触发，不受 2.2s 限制
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['真言'] ? VER['真言'][s._ver ? 'elite' : 'init'].atk : 818) * (1 + 0.02 * Math.floor(s.sargon / 5) + d.atkBonus); // 作战能力：萨尔贡每 5 层 +2%
+      const ni = interval20(1.6, d.aspd, 3);
+      // 只有真言自己打神经损伤：每次技能伤害的 20% 计入累计，领袖阈值 2000
+      const perCast = SV(2.30, 2.75) * atk;
+      const neuroPerCast = 0.20 * perCast;
+      const castsToBurst = 2000 / neuroPerCast;
+      const castSec = 3 * ni;                                  // 攻击回复：每 3 次攻击一次技能
+      const burstSec = Math.max(10, castsToBurst * castSec);   // 爆条 10s 冷却下限
+      // 爆条：6000 元素（真实）+ 爆发期间那次技能追加的 160% 元素（真实）
+      // 奥术：每段独立附加（普攻 1 段；技能 275% 1 段 + 160% 元素 1 段）
+      const burstDPS = (6000 + atk * SV(1.50, 1.60)) / burstSec + arcExtra(1, atk) / burstSec;
+      const normalDPS = (applyRes(atk * d.dmgMult) + arcExtra(1, atk)) / ni + burstDPS;
+      const extra = applyRes(atk * SV(2.30, 2.75) * d.dmgMult) + arcExtra(1, atk);
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 0, costSP: 3, dur: 0, atk, regen: 1 / ni };
+    },
+    formula: ['面板 = 818 × (1 + 攻击类盟约% + 2%×floor(萨尔贡/5))',
+      '共鸣溃缩：每 3 次攻击 275% 法伤；神经损伤 = 技能伤害 20%，累计 2000 爆条 → 6000 元素 + 160% 元素（真实）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能 275% 1 段 + 160% 元素 1 段'] },
+  { id: 'sn', name: '圣聆初雪', color: '#c8b6ff',
+    use: ['she', 'assault', 'precise', 'ling', 'arc'],
+    defaultOn: ['she'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['圣聆初雪'] ? VER['圣聆初雪'][s._ver ? 'elite' : 'init'].atk : 931) * (1 + d.atkBonus + SV(0.35, 0.70)); // 群山俯首 +35%/+70% 攻
+      const si = interval20(2.0, d.aspd + 30, 3); // 技能 +30 攻速
+      const hits = Math.floor(35 / si);
+      const mult = s._x.crowd ? 1.15 : 1.0;       // 阵术士：敌人越多最高 +15%
+      const hit = applyRes(atk * SV(1.80, 2.10) * mult * d.dmgMult); // 210% 法伤（技能无视 10 法抗）
+      // 阵术士：通常不攻击 → 真空期 0 输出；奥术 1 段/次
+      return { normalDPS: 0, skillDPS: (hit + arcExtra(1, atk)) * hits / 35, initSP: 35, costSP: 53, dur: 35, atk };
+    },
+    formula: ['面板 = 931 × (1 + 攻击类盟约% + 技能70%)；技能伤害 × 谢拉格增伤',
+      '阵术士：非技能期不攻击（真空期 0）；技能 35s、+30 攻速、每次 210% 法伤、无视 10 法抗；敌人越多最高 +15%',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)，1 段/次攻击'] },
+  { id: 'kx', name: '空弦', color: '#8ecae6',
+    use: ['precise', 'assault', 'ling', 'she', 'yan', 'us', 'arc'],
+    defaultOn: ['precise'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['空弦'] ? VER['空弦'][s._ver ? 'elite' : 'init'].atk : 569) * (1 + d.atkBonus);
+      const ni = interval20(1.0, d.aspd + 8, 3); // 速射手：地面敌人 +8 攻速
+      // 奥术：普攻 1 段/次；技能 3 连击 = 3 段/次
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      const sAtk = atk * (1 + SV(0.10, 0.15));   // 暴风：+10%（4级）/+15%（7级）
+      const hit = applyDef(sAtk * d.dmgMult) * 3; // 3 连击，每击独立吃护甲
+      const hits = Math.floor(20 / ni);
+      return { normalDPS, skillDPS: (hit + arcExtra(3, sAtk)) * hits / 20, initSP: 15, costSP: 34, dur: 20, atk, regen: 1 / ni };
+    },
+    formula: ['面板 = 562 × (1 + 攻击类盟约%)',
+      '速射手：地面敌人 +8 攻速；技能（攻击回复）20s、+15% 攻、3 连击、2 目标；兰登战术 每 2.5s +1 技力',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能 3 连击 3 段'] },
+  { id: 'tl', name: '塔露拉', color: '#ff6b35',
+    use: ['us', 'precise', 'ling', 'she', 'yan', 'arc'],
+    defaultOn: ['us'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atkP = (VER['塔露拉'] ? VER['塔露拉'][s._ver ? 'elite' : 'init'].atk : 914) * (1 + d.atkBonus);  // 常态面板
+      const atk = atkP * (1 + 1.20);   // 技能 +120%（只在技能期生效） // 技能 +120% 攻
+      // 怒火：停手后每 0.5s +1 层（上限 6），法术/元素伤害 ×(1 + 15%×层数/6)
+      // S3 全程停手，3s 后稳定 6 层；按 36s 时间加权取平均倍率（≈1.143）
+      let rage = 0;
+      for (let t = 0; t < 36; t += 0.5) rage += 1 + 0.15 * Math.min(6, Math.floor(t / 0.5)) / 6;
+      rage /= 72;
+      // 每 2.67s 一波簇火；同一波 3 个火球同时命中：1 个按 175% 结算，另 2 个各按 175%×15%（每波独立，不叠层）
+      // 技能两段：前 18s 每 2.67s 一波；后 18s 过载，间隔缩短至 2s
+      const waves = Math.floor(18 / 2.67) + Math.floor(18 / 2.0);
+      const _pw = SV(1.30, 1.75);
+      const perWave = atk * (_pw + 2 * _pw * 0.15) * rage;
+      // 奥术：每波 3 段（奥术附伤始终按法术结算）
+      const arcPerWave = arcExtra(3, atk);
+      // 平时簇火为法术伤害；目标处于灼燃损伤爆发期间时改为元素伤害（真伤）
+      const waveArts = applyRes(perWave * d.dmgMult) + arcPerWave;
+      const waveTrue = perWave * d.dmgMult + arcPerWave;
+      // 足迹：每 0.3s 造成 12% 攻击力法伤（吃怒火），每次都触发奥术（1 段）
+      const tick = applyRes(atk * 0.12 * d.dmgMult) * rage + arcExtra(1, atk);
+      // 灼燃累积 = 伤害的 11%（簇火 + 足迹）；阈值 2000（领袖）；爆条 10s 冷却
+      // 足迹覆盖：爆发后 5s 内持续铺设 + 每条再持续 3s = 8s
+      // 爆条覆盖率与总伤互相依赖（爆条期间改真伤 → 总伤更高 → 爆条更频繁），迭代收敛
+      let coverage = 0, total = 0, tickDPS = 0;
+      for (let i = 0; i < 6; i++) {
+        total = waves * (waveArts * (1 - coverage) + waveTrue * coverage);
+        tickDPS = (tick / 0.3) * coverage;
+        const accum = 0.11 * (total / 36 + tickDPS);
+        const burstInterval = Math.max(10, accum > 0 ? 2000 / accum : Infinity);
+        coverage = Math.min(1, 8 / burstInterval);
+      }
+      // 非技能期间不计伤害
+      return { normalDPS: 0, skillDPS: total / 36 + tickDPS, initSP: 38, costSP: 45, dur: 36, atk: atkP };
+    },
+    formula: ['面板 = 914 × (1 + 攻击类盟约% + 技能120%)',
+      '技能 36s：停手引导，每 2.67s 一波簇火；前 18s 普通、后 18s 过载（间隔缩短至 2s）',
+      '同一波 3 个火球同时命中：1 个按 175% 结算，另外 2 个各 15%（175%×15%），每波独立；目标处于灼燃损伤爆发期间时改为元素伤害（真伤）',
+      '怒火：停手后每 0.5s +1 层（上限 6 层），法术/元素伤害 ×(1 + 15%×层数/6)；S3 全程停手，36s 平均 ×1.143，簇火与足迹都吃',
+      '⚠️ 默认按「打巨型 Boss：同一波 3 个火球全中、足迹 1 格持续受击（爆发后 5s 铺设 + 3s 持续，共 8s）」计算，非技能期不计伤害',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；每波簇火 3 段、足迹每 tick 1 段'] },
+  { id: 'll', name: '荒芜拉普兰德', color: '#c77dff',
+    use: ['sira', 'precise', 'ling', 'she', 'yan', 'arc'],
+    defaultOn: ['sira'],
+    extras: [{ id: 'lls3', label: '技能3 · 终幕·浩劫（默认技能2 · 逐猎狂飙）' }, { id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['荒芜拉普兰德'] ? VER['荒芜拉普兰德'][s._ver ? 'elite' : 'init'].atk : 392) * (1 + d.atkBonus);
+      const ni = interval20(1.3, d.aspd, 3);                     // 驭械术师攻击间隔 1.3s
+      const cap = 1.21;                                          // 特性 110% × 头狼 +10% = 121%
+      const s3 = !!s._x.lls3;
+      // 平A：1 个浮游单元，每次攻击最高 110%（头狼后 121%）
+      const normalDPS = (applyRes(atk * 1.10 * d.dmgMult) + arcExtra(1, atk)) / ni;
+      // 技能：单元数 +2（S3，总3）/ +3（S2，总4），每个单元每次攻击吃满伤害上限
+      const drones = (s3 ? 3 : 4) + 1;                          // 头狼：数量 +1（默认计入）
+      const bonus = s3 ? SV(0.45, 0.60) : SV(0.60, 0.80);
+      const sAtk = atk * (1 + bonus);
+      let skillDPS = (applyRes(sAtk * cap * drones * d.dmgMult) + arcExtra(drones, sAtk)) / ni;
+      if (s3) skillDPS += applyRes(atk * 1.00 * d.dmgMult);      // S3：单元周围每秒 100% 法伤（不叠加）
+      const s6 = (s._x.sira6 && s._on.sira) ? (800 + 10 * s.sira) : 0;
+      return { normalDPS: normalDPS + s6, skillDPS: skillDPS + s6,
+        initSP: s3 ? 38 : SV(6, 12), costSP: s3 ? SV(69, 63) : 28, dur: s3 ? 40 : SV(15, 18), atk };
+    },
+    formula: ['面板 = 392 × (1 + 攻击类盟约%)',
+      '驭械术师：操作浮游单元造成法术伤害，**攻击同一敌人时伤害提升，最高 110% 攻击力**；每次攻击按 1.3s 间隔结算',
+      '天赋「头狼」：每 20s 依次获得 伤害上限+10%（110%→121%）/ 沉默 / 数量+1；此处**上限 +10% 与数量 +1 均默认计入**',
+      '技能2「逐猎狂飙」（默认）：单元 +3（总 4）、+60%（4级）/+80%（7级）攻、持续 15/18s',
+      '技能3「终幕·浩劫」（勾选）：单元 +2（总 3）、+45%/+60% 攻、持续 40s，且单元周围每秒 100% 攻击力法伤（不叠加）',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 1 段、技能每个单元 1 段'] },
+  { id: 'ws', name: '\u7ef4\u4ec0\u6234\u5c14', color: '#d0bfff',
+    use: ['fang', 'precise', 'ling', 'she', 'yan', 'us', 'arc'],
+    defaultOn: ['precise'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['维什戴尔'] ? VER['维什戴尔'][s._ver ? 'elite' : 'init'].atk : 767) * 1.15 * (1 + d.atkBonus); // 好礼：主目标 115%
+      const ni = interval20(2.1, d.aspd, 3);
+      const si = interval20(SV(1.6, 1.4), d.aspd, 3);   // 4级 -0.5 → 1.6s / 7级 -0.7 → 1.4s
+      // 一段攻击 = 主伤害 + (段数-1) 段余震（各为主伤害的一半）
+      // 每段都吃奥术；每段余震 15% 概率触发 150% 残影爆炸（爆炸也吃奥术）
+      const atkOf = (a, main, segs) => {
+        // 每段独立吃护甲：主伤害 1 段 + 余震 (segs-1) 段（各 50%），不能先求和再减一次护甲
+        const mainDmg = applyDef(a * main * d.dmgMult);
+        const aft = applyDef(a * main / 2 * d.dmgMult) * (segs - 1);
+        // 残影：每段余震独立 15% 概率触发 150%（按期望，每段单独吃护甲）
+        const boom = applyDef(a * 1.50 * d.dmgMult) * 0.15 * (segs - 1);
+        return mainDmg + aft + boom + arcExtra(segs, a) + arcExtra((segs - 1) * 0.15, a);
+      };
+      const normalDPS = atkOf(atk, 1.0, 3) / ni;   // 普攻：3 段（100% + 2×50% 余震，模组）
+      const sAtk = atk * (1 + SV(0.16, 0.25));
+      const half = Math.floor(12.5 / si);
+      const hits = Math.floor(25 / si);
+      const total = atkOf(sAtk, 1.0, 3) * half
+        + atkOf(sAtk, SV(0.65, 0.70), 3) * 4 * Math.max(0, hits - half); // 过载：4 连击，每击 70% + 2×35% 余震
+      return { normalDPS, skillDPS: total / 25, initSP: 15, costSP: 29, dur: 25, atk };
+    },
+    formula: ['面板 = 767 × 1.15（好礼）× (1 + 攻击类盟约%)',
+      '\u6295\u63b7\u624b\uff1a3 \u6bb5\uff08100%+50%+50%\uff09\uff1b\u6280\u80fd 25s\uff1a+25% \u653b\u3001\u95f4\u9694\u7f29\u77ed\uff08\u6682\u6309 1.4s\uff09\uff0c\u8fc7\u8f7d\u540e\u6539\u4e3a 70% x 4 \u8fde\u53d1',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；普攻 3 段、过载每击 3 段、残影爆炸同样吃奥术'] },
+
+  { id: 'xh', name: '雪猎', color: '#9ad0ff', use: ['she', 'precise', ...GEN],
+    defaultOn: ['she'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['雪猎'] ? VER['雪猎'][s._ver ? 'elite' : 'init'].atk : 912) * (1 + d.atkBonus);            // Ⅱ阶初始 912（精锐 1101 可手动按 911/912 比例换算）
+      const ni = interval20(1.6, d.aspd, 3);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      // 风雪连弩：180%×2 连击 + 裂云兽 180%（初始 SP 7 / 消耗 14）
+      const cast = applyDef(atk * SV(1.60, 1.80) * d.dmgMult) * 2 + applyDef(atk * 1.80 * d.dmgMult);
+      const extra = cast - applyDef(atk * d.dmgMult);   // 技能替换一次普攻
+      return { normalDPS, skillDPS: normalDPS, extra, initSP: 7, costSP: 14, dur: 0, atk, regen: 1 };
+    },
+    formula: ['面板 = 912 × (1 + 攻击类盟约%)（精锐 1101，可把层数当量自行折算）',
+      '平A：1 段；技能「风雪连弩」：180% × 2 连击（对非移动 210%）+ 裂云兽 180% 物理（开技能时触发），消耗 14 / 初始 7',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)；平A 1 段、技能 2 段'] },
+  { id: 'vn', name: '维娜·维多利亚', color: '#ffd166', use: ['vic', ...GEN],
+    defaultOn: ['vic'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const allies = 3;                                 // 天赋：范围内每名友方 +5% 攻（默认 3 人）
+      let atk = 772 * (1 + d.atkBonus) * (1 + 0.05 * allies);
+      // 6 维多利亚的装备加成由 calc() 统一处理（基础 +40% / 进阶 +80%）
+      const ni = interval20(1.25, d.aspd, 3);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      const sAtk = atk * (1 + SV(1.45, 1.60));          // S3：+145%（4级）/+160%（7级）
+      const si = interval20(1.00, d.aspd, 3);           // 间隔 -0.25
+      const hits = Math.floor(25 / si);
+      const skillDPS = (sAtk * hits) / 25;              // 技能期间为真实伤害（不吃护甲/法抗）
+      return { normalDPS, skillDPS, initSP: 30, costSP: 60, dur: 25, atk };
+    },
+    formula: ['面板 = 772 × (1 + 攻击类盟约%) × (1 + 5%×范围内友方数，默认 3 人)',
+      'S3「俱以我之名」：25s、+160% 攻、间隔 -0.25、伤害变真实（直接结算，不吃护甲/法抗）',
+      '天赋「诸王的叹息」：范围内每名友方 +5% 攻（精锐 2）；6 维多利亚需勾选并携带装备',
+      '奥术：每段独立附加 攻击力×(20%+0.4%/层)'] },
+  { id: 'oj', name: '奥尔佳', color: '#d4a017', use: ['us', 'ling', ...GEN, 'arc'],
+    defaultOn: ['us'],
+    overlap: true,
+    auto: true,
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['奥尔佳'] ? VER['奥尔佳'][s._ver ? 'elite' : 'init'].atk : 563) * (1 + d.atkBonus);
+      const ni = interval20(1.05, d.aspd, 3);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      // S1「交叉施压」（攻击回复，4 次攻击触发）：强化一击 = 2 段 125%（4级）/145%（7级）
+      const per = atk * SV(1.25, 1.45) * 2;
+      const skillDPS = (applyDef(per * d.dmgMult) + arcExtra(2, atk)) / ni;
+      return { normalDPS, skillDPS, initSP: 0, costSP: 4, dur: ni, atk };
+    },
+    formula: ['面板 = 563（初始）/ 660（精锐）× (1 + 攻击类盟约%)',
+      'S1「交叉施压」（攻击回复）：每 4 次攻击强化一次，造成 2 段 125%（4级）/145%（7级）物理伤害',
+      '（攻击回复：4 次攻击触发一次强化；迅捷满层时充能 1 次攻击即可再触发 → 连续强化击）',
+      '天赋（获得时）给两件乌萨斯呼吸器，不参与 DPS 计算'] },
+
+  { id: 'hj', name: '黑键', color: '#7b68ee', use: ['let', 'precise', ...GEN, 'arc'],
+    defaultOn: ['let'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['黑键'] ? VER['黑键'][s._ver ? 'elite' : 'init'].atk : 1247) * (1 + d.atkBonus);
+      const ni = interval20(3.0, d.aspd, 3);
+      const normalDPS = (applyRes(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      // S1「渐快急板」：攻击间隔 ×0.2（3.0→0.6s），每次 35%（4级）/40%（7级）法术伤害，持续 5 秒
+      const per = atk * SV(0.35, 0.40);
+      const si = interval20(0.6, d.aspd, 3);
+      const hits = Math.floor(5 / si);
+      return { normalDPS, skillDPS: (applyRes(per * d.dmgMult) + arcExtra(1, atk)) * hits / 5,
+        initSP: 5, costSP: SV(22, 19), dur: 5, atk };
+    },
+    formula: ['面板 = 1247（初始）/ 1525（精锐）× (1 + 攻击类盟约%)',
+      'S1「渐快急板」：攻击间隔 ×0.2（3.0→0.6 秒），每次攻击 35%（4级）/40%（7级）法术伤害，持续 5 秒',
+      '天赋：攻击范围内每击倒 1 名敌人，莱塔尼亚/精准 +2 层（每回合至多 16 层）'] },
+
+  { id: 'hx', name: '鸿雪', color: '#ff9ea8', use: ['sargon', 'precise', ...GEN, 'arc'],
+    defaultOn: ['sargon'],
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const atk = (VER['鸿雪'] ? VER['鸿雪'][s._ver ? 'elite' : 'init'].atk : 818) * (1 + d.atkBonus);
+      const ni = interval20(1.6, d.aspd, 3);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      const sAtk = atk * SV(1.55, 1.70);
+      const si = interval20(1.0, d.aspd, 3);          // 攻击间隔 −0.6
+      const hits = Math.floor(SV(26, 27) / si);
+      return { normalDPS, skillDPS: (applyDef(sAtk * d.dmgMult) + arcExtra(1, sAtk)) * hits / SV(26, 27),
+        initSP: SV(17, 19), costSP: SV(42, 39), dur: SV(26, 27), atk };
+    },
+    formula: ['面板 = 818（初始）/ 966（精锐）× (1 + 攻击类盟约%)',
+      'S3「锐笔速写」：攻击间隔 −0.6（1.6→1.0s），每次攻击 155%（4级）/170%（7级），持续 26/27 秒',
+      '天赋：每次开启技能使萨尔贡/精准 +8 层（每回合至多 32 层）'] },
+
+  { id: 'bp', name: '暴躁铁皮', color: '#9aa5b1', use: ['fang', ...GEN, 'arc'],
+    defaultOn: ['fang'],
+    slots: true,
+    extras: [{ id: 'kaz6', label: '6 卡西米尔（攻击附带 65% 真伤）' }, { id: 'sira6', label: '6 叙拉古（异常每秒真伤 800+10×层）' }, { id: 'vic6', label: '6 维多利亚（每件装备 +40% 攻）' }],
+    compute(s, d) {
+      const trait = s._ver ? 1.20 : 0.60;                 // 天赋：攻击力+60%/+120%
+      const atk = (VER['暴躁铁皮'] ? VER['暴躁铁皮'][s._ver ? 'elite' : 'init'].atk : 760) * (1 + trait + d.atkBonus);
+      const ni = interval20(1.6, d.aspd, 3);
+      const normalDPS = (applyDef(atk * d.dmgMult) + arcExtra(1, atk)) / ni;
+      const sAtk = atk * (1 + SV(1.60, 1.90));
+      const si = interval20(1.0, d.aspd, 3);              // 攻击间隔 −0.6
+      const hits = Math.floor(20 / si);
+      // 攻击回复：技力按攻击次数累积（regen = 每秒攻击次数）
+      return { normalDPS, skillDPS: (applyDef(sAtk * d.dmgMult) + arcExtra(1, sAtk)) * hits / 20,
+        initSP: SV(5, 10), costSP: SV(20, 17), dur: 20, atk, regen: 1 / ni };
+    },
+    formula: ['面板 = 760（初始）/ 903（精锐）× (1 + 天赋 60%/120% + 攻击类盟约%)',
+      'S1「大丑的愤怒」（攻击回复，20 点技力 ≈ 20 次攻击）：攻击间隔 −0.6（1.6→1.0s）、攻击力 +160%（4级）/+190%（7级），持续 20 秒',
+      '协防干员：普通 120% 伤害，精锐 140%（上方勾选框控制）',
+      '装备栏：普通 4 个、精锐 6 个'] },
+
+];
+
+/* ===== Boss 预设（来源：树海手册「卫戍协议·终极模拟」level-data/ws/boss-stages.json，PPT 满配等效） ===== */
+const BOSSES = [
+  { name: '第14轮 · 假想敌：胄', hp: 15760000, def: 1000, res: 25 },
+  { name: '第14轮 · 假想敌：铳', hp: 9000000, def: 1100, res: 60 },
+  { name: '第14轮 · 假想敌：管', hp: 16800000, def: 700, res: 50 },
+  { name: '第14轮 · 盐风主教昆图斯', hp: 17480000, def: 500, res: 40 },
+  { name: '第14轮 · 阿利斯泰尔，帝国余晖', hp: 14800000, def: 1030, res: 20 },
+  { name: '第14轮 · “萨米的意志”', hp: 16160000, def: 500, res: 35 },
+  { name: '第14轮 · 假想敌：械', hp: 13300000, def: 600, res: 30 },
+  { name: '第14轮 · 假想敌：茧', hp: 16600000, def: 800, res: 30 },
+  { name: '第14轮 · 假想敌：鳍', hp: 8400000, def: 600, res: 30 },
+  { name: '第14轮 · 矩兽', hp: 7800000, def: 1000, res: 10 },
+  { name: '第15轮 · 假想敌：胄', hp: 27360000, def: 1200, res: 30 },
+  { name: '第15轮 · 假想敌：铳', hp: 23920000, def: 1100, res: 60 },
+  { name: '第15轮 · 假想敌：管', hp: 28880000, def: 700, res: 50 },
+  { name: '第15轮 · 假想敌：械', hp: 20900000, def: 600, res: 30 },
+  { name: '第15轮 · 假想敌：茧', hp: 31540000, def: 800, res: 30 },
+  { name: '第15轮 · 假想敌：鳍', hp: 24700000, def: 600, res: 30 }
+];
+function initBossSelect() {
+  const sel = byId('boss');
+  sel.innerHTML = '<option value="-1">自定义</option>' +
+    BOSSES.map((b, i) => '<option value="' + i + '">' + b.name + '</option>').join('');
+  sel.value = '-1';
+  sel.onchange = () => {
+    const i = Number(sel.value);
+    if (!(i >= 0) || !BOSSES[i]) return;
+    byId('enemy-hp').value = BOSSES[i].hp;
+    byId('enemy-def').value = BOSSES[i].def;
+    byId('enemy-res').value = BOSSES[i].res;
+    refreshAll();
+  };
+}
+
+// 左侧盟约顺序：该干员默认盟约 → 精准/灵巧/奥术/迅捷 → 其余
+function orderedKeys(op) {
+  const out = [];
+  const push = k => { if (k && COV[k] && out.indexOf(k) < 0) out.push(k); };
+  (op.defaultOn || []).forEach(push);
+  ['precise', 'ling', 'arc', 'swift'].forEach(push);
+  KEYS.forEach(push);
+  return out;
+}
+
+/* ===== 渲染 ===== */
+const state = {};
+const tabs = byId('tabs'), panes = byId('panes');
+const tabBtn = {};      // 对比页点行跳转用
+let activeOpId = OPS[0].id;
+const opMap = {};
+OPS.forEach(o => opMap[o.id] = o);
+
+function render() {
+  OPS.forEach((op, i) => {
+    const st = state[op.id] = { x: {}, on: {}, swift: !!op.swift, L: {} };   // 天生迅捷干员（如烛煌）默认开启
+    KEYS.forEach(k => { st.on[k] = (op.defaultOn || []).includes(k); st.L[k] = 0; });
+    (op.extras || []).forEach(e => st.x[e.id] = e.type === 'select'
+      ? (e.value != null ? e.value : ((e.options || [{}])[0].value))
+      : !!e.default);
+
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (i ? '' : ' active');
+    btn.textContent = op.name;
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'p-' + op.id));
+      activeOpId = op.id;
+      update(op);
+    };
+    tabs.append(btn);
+    tabBtn[op.id] = btn;
+
+    const pane = document.createElement('div');
+    pane.className = 'pane' + (i ? '' : ' active');
+    pane.id = 'p-' + op.id;
+    // 所有页面都渲染全部盟约
+    const eqOpts = '<option value="0">无装备</option>' + EQUIPS.map((e, i) => '<option value="' + (i + 1) + '">' + e.tier + ' ' + e.name + '</option>').join('');
+    // 额外控件：勾选框 / 下拉框；带 top:true 的放到盟约列表上方（技能选择这类主控件）
+    const extraHTML = e => e.type === 'select'
+      ? `<div class="ctl"><div class="row"><label>${e.label}</label><select id="${op.id}-x-${e.id}" style="min-width:200px">${(e.options||[]).map(o => `<option value="${o.value}"${(e.value != null ? e.value : (e.options||[{}])[0].value) === o.value ? ' selected' : ''}>${o.label}</option>`).join('')}</select></div></div>`
+      : `<div class="ctl"><label class="toggle"><input type="checkbox" id="${op.id}-x-${e.id}"${e.default ? ' checked' : ''}> ${e.label}</label></div>`;
+    const extrasTop = (op.extras || []).filter(e => e.top).map(extraHTML).join('');
+    const extrasBottom = (op.extras || []).filter(e => !e.top).map(extraHTML).join('');
+    pane.innerHTML = `
+    <div class="layout"><aside class="panel" style="max-height:860px;overflow-y:auto">
+      <h2>${op.name} · 全部盟约</h2>
+      <div class="sub" style="margin:-4px 0 10px">勾选即生效（转职后其他盟约同样作用于该干员）；层数是否全页同步见顶部「层数一致化」</div>
+      ${extrasTop}
+      ${orderedKeys(op).map(k => `<div class="ctl">
+        <div class="row"><label class="toggle"><input type="checkbox" id="${op.id}-c-${k}" ${st.on[k] ? 'checked' : ''}> ${COV[k].label}</label><input type="number" id="${op.id}-n-${k}" value="${st.L[k]}" min="0" max="999"></div>
+        <input type="range" id="${op.id}-r-${k}" value="${st.L[k]}" min="0" max="999"></div>`).join('')}
+      ${extrasBottom}
+      <div class="ctl"><label class="toggle"><input type="checkbox" id="${op.id}-ver"> 精锐版本（默认初始档）</label></div>
+      ${Array.from({ length: op.slots ? 6 : 2 }, (_, i) => `<div class="ctl"><div class="row"><label>装备${i + 1} <select id="${op.id}-eq${i ? i + 1 : ''}" style="min-width:150px">${eqOpts}</select></label><label class="toggle"><input type="checkbox" id="${op.id}-eqa${i ? i + 1 : ''}"> 进阶</label></div></div>`).join('')}
+      <div class="sub" id="${op.id}-eqd" style="font-size:12px"></div>
+      ${op.swift ? '' : `<div class="ctl"><label class="toggle"><input type="checkbox" id="${op.id}-swift"> 迅捷干员（技能结束概率回技力）</label></div>`}
+    </aside><main class="panel"><h2>${op.name} 输出</h2>
+      <div class="metrics">
+        <div class="metric" style="border:1px solid ${op.color}"><small>周期 DPS（120s）</small><strong id="${op.id}-dps" style="color:${op.color}">0</strong></div>
+        <div class="metric" id="${op.id}-skbox"><small>技能期 DPS</small><strong id="${op.id}-sk">0</strong></div>
+        <div class="metric"><small>面板攻击</small><strong id="${op.id}-atk">0</strong></div>
+        <div class="metric" id="${op.id}-hitbox"><small>技能期总伤害</small><strong id="${op.id}-hit">0</strong></div>
+      </div>
+      <p id="${op.id}-delta" style="margin:0 0 8px;font-size:13px;font-weight:600;min-height:18px"></p>
+      <canvas id="${op.id}-ch"></canvas>
+      <p id="${op.id}-info" style="margin-top:10px;font-weight:bold;color:${op.color}"></p>
+      <div id="${op.id}-formula" style="margin-top:6px;color:#98a8bd;font-size:13px"></div></main></div>`;
+    panes.append(pane);
+
+    KEYS.forEach(k => {
+      const n = byId(`${op.id}-n-${k}`), r = byId(`${op.id}-r-${k}`), c = byId(`${op.id}-c-${k}`);
+      n.oninput = () => { setLayer(op, k, clamp(n.value, 0, 999)); r.value = n.value; syncInputs(); refreshAll(); };
+      r.oninput = () => { n.value = r.value; setLayer(op, k, clamp(r.value, 0, 999)); syncInputs(); refreshAll(); };
+      c.onchange = () => { const before = calc(op).cyc; st.on[k] = c.checked; update(op); showDelta(op, before); };
+    });
+    (op.extras || []).forEach(e => { byId(`${op.id}-x-${e.id}`).onchange = ev => { const before = calc(op).cyc; st.x[e.id] = e.type === 'select' ? ev.target.value : ev.target.checked; update(op); showDelta(op, before); }; });
+    const verBox = byId(`${op.id}-ver`);
+    if (verBox) verBox.onchange = () => { const before = calc(op).cyc; st.ver = verBox.checked; update(op); showDelta(op, before); };
+    ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'].forEach((k, i) => {
+      const sel = byId(`${op.id}-eq${i ? i + 1 : ''}`), adv = byId(`${op.id}-eqa${i ? i + 1 : ''}`);
+      if (sel) sel.onchange = () => {
+        const before = calc(op).cyc;
+        st[k] = Number(sel.value);
+        const e = EQUIPS[st[k] - 1]; const dd = byId(op.id + '-eqd');
+        if (dd && st[k] > 0) dd.textContent = e ? e.desc : '';
+        update(op); showDelta(op, before);
+      };
+      if (adv) adv.onchange = () => { const before = calc(op).cyc; st[k + 'Adv'] = adv.checked; update(op); showDelta(op, before); };
+    });
+    const sw = byId(`${op.id}-swift`);
+    if (sw) sw.onchange = ev => { const before = calc(op).cyc; st.swift = ev.target.checked; update(op); showDelta(op, before); };
+  });
+
+  // ===== 对比页 =====
+  const cbtn = document.createElement('button');
+  cbtn.className = 'tab-btn';
+  cbtn.textContent = '对比';
+  cbtn.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === cbtn));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'p-cmp'));
+    renderCompare();
+  };
+  tabs.append(cbtn);
+
+  const cpane = document.createElement('div');
+  cpane.className = 'pane';
+  cpane.id = 'p-cmp';
+  cpane.innerHTML = `<div class="panel"><h2>对比 · ${OPS.length} 个干员周期 DPS</h2>
+    <p class="sub">按每个干员页当前的勾选 + 该页层数 / 敌人属性计算；顶部「层数一致化」可切换各页层数是否联动。点任意行可跳到该干员页。</p>
+    <div id="cmp-list"></div>
+    <p class="sub" id="cmp-note" style="margin-top:10px"></p></div>`;
+  panes.append(cpane);
+
+  refreshAll();
+}
+
+// 层数：每页各存一份；「层数一致化」开启时联动所有页
+function setLayer(op, k, v) {
+  state[op.id].L[k] = v;
+  const sync = byId('synclayers');
+  if (sync && sync.checked) OPS.forEach(o => { if (o.id !== op.id) state[o.id].L[k] = v; });
+}
+// 把每页的层数输入刷成该页自己的值（正在编辑的输入框除外）
+function syncInputs() {
+  OPS.forEach(op => KEYS.forEach(k => {
+    const v = state[op.id].L[k];
+    const n = byId(`${op.id}-n-${k}`), r = byId(`${op.id}-r-${k}`);
+    if (n && document.activeElement !== n) n.value = v;
+    if (r) r.value = v;
+  }));
+}
+// 对照模式：勾选后显示这次操作带来的 DPS 变化
+function showDelta(op, before) {
+  const el = byId(op.id + '-delta'); if (!el) return;
+  if (!byId('cmode').checked) { el.textContent = ''; return; }
+  const after = calc(op).cyc;
+  if (!(before > 0)) { el.textContent = ''; return; }
+  const pct = (after - before) / before * 100;
+  el.textContent = '对照：' + Math.round(before).toLocaleString() + ' → ' + Math.round(after).toLocaleString() +
+    '（' + (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%）';
+  el.style.color = pct > 0.005 ? '#77dcc6' : pct < -0.005 ? '#ff8fab' : '#98a8bd';
+}
+function refreshAll() { OPS.forEach(update); renderCompare(); }
+
+/* ===== 计算 ===== */
+function derive(op) {
+  derive.eqProc = null; derive.eqBone = null;
+  const st = state[op.id];
+  let atkBonus = 0, dmgMult = 1, aspd = 0;
+  KEYS.forEach(k => {                       // 转职：不看 use，全部 15 个盟约勾选即对当前干员生效
+    const c = COV[k]; if (!c) return;
+    const l = st.L[k];
+    if (!st.on[k]) return;                 // 本页未勾选 = 不生效
+    // 0 层也按公式的基础值生效（如维多利亚 125%、乌萨斯 +35%、灵巧 +10）
+    if (c.atk) atkBonus += c.atk(l);
+    if (c.mult) dmgMult *= c.mult(l);
+    if (c.aspd) aspd += c.aspd(l);
+  });
+  if (st.on.fang) dmgMult *= (st.ver ? 1.40 : 1.20);
+  if (st.x.vic6 && st.on.vic) {                 // 6 维多利亚：基础装备 +40%、进阶 +80%（与精准/乌萨斯同乘区）
+    const vk = ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'];
+    const vn = op.slots ? (st.ver ? 6 : 4) : 2;
+    vk.slice(0, vn).forEach(k => { if (st[k] > 0) atkBonus += st[k + 'Adv'] ? 0.80 : 0.40; });
+  }   // 协防干员：精锐 140%，普通 120%
+  if (byId('j2').checked) atkBonus += 0.30; // 2绝技：攻击 +30%
+  if (byId('a50').checked) aspd += 50;      // 突袭 50 层的全队攻速（顶部全局按钮）
+  // 装备：按所选 + 基础/进阶档加攻击力%/攻速
+  const EQK = ['eq', 'eq2', 'eq3', 'eq4', 'eq5', 'eq6'];
+  const eqN = op.slots ? (st.ver ? 6 : 4) : 2;
+  EQK.slice(0, eqN).map(k => [st[k], st[k + 'Adv']]).forEach(([idx, adv]) => {
+    const eq = EQUIPS[idx - 1];
+    if (!eq) return;
+    const e = adv ? eq.adv : eq.base;
+    if (e.atk) atkBonus += e.atk;
+    if (e.aspd) aspd += e.aspd;
+    if (e.stack) aspd += e.stack.per * e.stack.max;   // 攻速叠层（按满层计）
+    if (e.roll) dmgMult *= 1 + e.roll.p * (e.roll.mult - 1);  // 概率增伤 → 期望值
+    if (e.far) dmgMult *= 1 + e.far.mult;   // 距离增伤：勾选即视为满足距离要求
+    if (e.bone) { derive.eqBone = e.bone; }
+    if (e.proc) {
+      derive.eqProc = derive.eqProc || { p: 0, mult: 0 };
+      derive.eqProc = { p: e.proc.p, mult: e.proc.mult };
+    }
+    if (e.regen) aspd += 0;          // 技力在 calc 里处理
+  });
+  derive.eqRegen = EQK.slice(0, eqN).map(k => [st[k], st[k + 'Adv']]).reduce((sum, [idx, adv]) => {
+    const eq = EQUIPS[idx - 1]; if (!eq) return sum;
+    const e = adv ? eq.adv : eq.base;
+    return sum + (e.regen || 0);
+  }, 0);
+  return { atkBonus, dmgMult, aspd };
+}
+
+/* ===== 单干员结算（update 与对比页共用，避免两套数字） ===== */
+function cycleOf(op, r) {
+  const st = state[op.id];
+  // 迅捷：技能结束概率回技力（迅捷干员 +12；≥40 层所有干员额外 +15）
+  const swL = st.L.swift, swP = Math.min(1, 0.20 + 0.0035 * swL); // 概率封顶 100%
+  const costMul = byId('j5').checked ? 0.7 : 1; // 5绝技：技力消耗 -30%
+  const costNow = r.costSP * costMul;
+  const Rmax = (st.swift ? 12 : 0) + (swL >= 40 ? 15 : 0); // 单次最多可回
+  // 概率加权：触发（p）时返还 R → 最快仍需 1 次攻击/1 秒；不触发（1-p）时按满消耗
+  // 期望返还 = p × (消耗 − 最少 1 次)，这样 p=1 时仍保留最小循环，不会把概率当成必然
+  const quick = st.swift || st.on.swift;   // 本人是迅捷干员，或本页勾了迅捷盟约
+  const refund = quick ? swP * Math.min(Math.max(0, costNow - 1), Rmax) : 0;
+  let cyc = cycle120(r.normalDPS, r.skillDPS, r.initSP, costNow, r.dur, r.regen || 1, refund, r.extra, op.overlap);
+  // 手动技能每 2.2 秒最多放一次；自动/攻击回复技能（op.auto）不受此限
+  if (!op.auto && (costNow > 0) && cyc < MIN_CYCLE) {
+    const need = Math.max(MIN_CYCLE - r.dur, 0);
+    cyc = (r.normalDPS * need + r.skillDPS * Math.min(r.dur, MIN_CYCLE)) / MIN_CYCLE;
+  }
+  return { cyc: cyc, swP: swP, costMul: costMul };
+}
+
+/* ===== 伊比利亚：通用持续法术伤害（任意干员勾选即生效） ===== */
+// 每次造成伤害附加 (11+0.06×层数)% 攻击力/秒，最多 10 层；层数按攻击间隔折算（攻速越快叠得越满）
+const BASE_IV = { m: 1.2, b: 1.0, x: 1.6, v: 3.0, c: 1.25, l: 1.6, e: 0.78, zh: 1.6, qb: 1.3, pp: 1.8, zy: 1.6, sn: 2.0, kx: 1.0, tl: 1.2, ll: 1.3, ws: 2.1 };
+function iberiaDot(op, d, r) {
+  const st = state[op.id];
+  if (!st.on.iberia) return 0;
+  const iv = interval20(BASE_IV[op.id] || 1, d.aspd, 3);
+  const stacks = Math.max(1, Math.min(10, Math.floor(10 / iv + 1e-9)));
+  const i6 = (st.x && st.x.i6) ? 2 : 1;        // 6 伊比利亚：提升至 2 倍（目前只有蓝毒有这个选项）
+  return applyRes(stacks * (0.11 + 0.0006 * st.L.iberia) * r.atk * i6);   // 只看攻击力，不吃增伤乘区
+}
+
+function calc(op) {
+  const st = state[op.id];
+  const d = derive(op);
+  const s = Object.assign({}, st.L, { _x: st.x, _on: st.on, _ver: st.ver ? 1 : 0 });
+  window._ver = s._ver ? 1 : 0;
+  setArcR(st);                                  // 奥术附伤倍率按本页勾选刷新
+  _dmgM = d.dmgMult;
+  _boneM = derive.eqBone ? derive.eqBone.times * derive.eqBone.mult : 0;
+  _resCut = 0;   // 每次计算前重置临时减抗                            // 增伤乘区（附加伤害也吃）
+  const r = op.compute(s, d);
+  const dot = iberiaDot(op, d, r);
+  if (dot > 0) {
+    if (r.normalDPS > 0) r.normalDPS += dot;    // 非技能期也攻击的干员：全程吃
+    r.skillDPS += dot;                          // 只技能期输出（解放者/阵术士/停手）只加技能期
+  }
+  // ===== 6 盟约（转职后任意干员都可勾选） =====
+  const _iv = interval20(BASE_IV[op.id] || 1.2, d.aspd, 3);
+  if (st.x.sira6 && st.on.sira) {              // 6 叙拉古：异常每秒真伤
+    const v = 800 + 10 * st.L.sira;
+    r.normalDPS += v; r.skillDPS += v;
+  }
+  if (st.x.kaz6 && st.on.kaz && r.atk) {       // 6 卡西米尔：攻击附带 65% 真伤
+    const add = 0.65 * r.atk * d.dmgMult / _iv;
+    r.normalDPS += add; r.skillDPS += add;
+  }
+  // 6 维多利亚的装备加成已并入 derive() 的 atkBonus（与精准/乌萨斯同乘区）
+  // 装备：每次造成伤害额外 N 次攻击力 M% 法术伤害（骨刺刀）
+  // 骨刺刀已在 arcExtra 内按段数计入
+  // 装备：叠满后概率追击（攻击力 100% 范围物理伤害）
+  if (derive.eqProc && r.atk) {
+    const add = derive.eqProc.p * derive.eqProc.mult * r.atk * d.dmgMult / _iv;
+    r.normalDPS += add; r.skillDPS += add;
+  }
+  // 装备技力回复
+  if (derive.eqRegen) { r.regen = (r.regen || 1) + derive.eqRegen; }
+  return Object.assign({ r: r }, cycleOf(op, r));
+}
+
+function update(op) {
+  const st = state[op.id];
+  const c = calc(op), r = c.r, cyc = c.cyc;
+  byId(op.id + '-dps').textContent = Math.round(cyc).toLocaleString();
+  byId(op.id + '-sk').textContent = Math.round(r.skillDPS).toLocaleString();
+  byId(op.id + '-atk').textContent = Math.round(r.atk).toLocaleString();
+  byId(op.id + '-hit').textContent = r.dur > 0 ? Math.round(r.skillDPS * r.dur).toLocaleString() : '—';
+  // 脱手技能（无持续时间）不显示「技能期 DPS」和「技能期总伤害」
+  const hb = byId(op.id + '-hitbox');
+  if (hb && hb.style) hb.style.display = r.dur > 0 ? '' : 'none';
+  const skb = byId(op.id + '-skbox');
+  if (skb && skb.style) skb.style.display = r.dur > 0 ? '' : 'none';
+
+  // 999 层读数（把该干员的第一个主盟约拉到 999）
+  const pk = op.use[0], save = st.L[pk];
+  st.L[pk] = 999;
+  setArcR(st);
+  const d9 = derive(op), s9 = Object.assign({}, st.L, { _x: st.x, _on: st.on }), r9 = op.compute(s9, d9);
+  st.L[pk] = save;
+  const c9 = cycleOf(op, r9).cyc;
+  byId(op.id + '-info').textContent = '当前 ' + ((COV[pk] && COV[pk].label) || pk) + ' 层：周期 DPS ≈ ' + Math.round(cyc).toLocaleString() +
+    '（技能期 ' + Math.round(r.skillDPS).toLocaleString() + '，技力消耗 ' + Math.round(r.costSP) + '）　|　999 层：' + Math.round(c9).toLocaleString();
+  byId(op.id + '-formula').innerHTML = (op.formula || []).map(f => '<p style="margin:3px 0">● ' + f + '</p>').join('') +
+    '<p style="margin:3px 0;color:#6f7f96">※ 面板只乘攻击类盟约（卡西米尔 / 伊比利亚 / 莱塔尼亚 / 乌萨斯 / 精准 / 炎 / 突袭）与干员自身加成；灵巧、叙拉古只加攻速，维多利亚、谢拉格是增伤，奥术是附加伤害，都不进面板。</p>';
+  drawChart(op);
+}
+
+/* ===== 曲线 ===== */
+function drawChart(op) {
+  const cv = byId(op.id + '-ch');
+  const box = cv.getBoundingClientRect();
+  if (box.width < 2) return;
+  const ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  cv.width = box.width * dpr; cv.height = box.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = box.width, H = box.height, pad = { l: 60, r: 20, t: 14, b: 26 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const st = state[op.id];
+  const pk = op.use[0], save = st.L[pk], pts = [];
+  for (let i = 0; i <= 999; i += 10) {
+    st.L[pk] = i;
+    const d = derive(op), s = Object.assign({}, st.L, { _x: st.x, _on: st.on });
+    setArcR(st);
+    const r = op.compute(s, d);
+    pts.push({ x: i, y: cycle120(r.normalDPS, r.skillDPS, r.initSP, r.costSP, r.dur, r.regen || 1) });
+  }
+  st.L[pk] = save;
+  let maxY = 0; pts.forEach(p => maxY = Math.max(maxY, p.y)); maxY = (maxY || 1) * 1.1;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#7f93ab'; ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.strokeStyle = '#1b2a3d'; ctx.lineWidth = 1;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) { const y = pad.t + ph * (1 - i / 4); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke(); ctx.fillText(Math.round(maxY * i / 4).toLocaleString(), pad.l - 10, y); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of [0, 200, 400, 600, 800, 999]) ctx.fillText(String(v), pad.l + pw * v / 999, H - pad.b + 8);
+  // 面积渐变 + 曲线
+  const xOf = p => pad.l + pw * p.x / 999, yOf = p => pad.t + ph * (1 - p.y / maxY);
+  const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+  grad.addColorStop(0, op.color + '4d');
+  grad.addColorStop(1, op.color + '00');
+  ctx.beginPath();
+  pts.forEach((p, i) => { i ? ctx.lineTo(xOf(p), yOf(p)) : ctx.moveTo(xOf(p), yOf(p)); });
+  ctx.lineTo(pad.l + pw, pad.t + ph); ctx.lineTo(pad.l, pad.t + ph); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath();
+  pts.forEach((p, i) => { i ? ctx.lineTo(xOf(p), yOf(p)) : ctx.moveTo(xOf(p), yOf(p)); });
+  ctx.strokeStyle = op.color; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.stroke();
+}
+
+/* ===== 对比页：全部干员排序 ===== */
+function renderCompare() {
+  const list = byId('cmp-list'); if (!list) return;
+  const rows = OPS.map(op => {
+    const c = calc(op);
+    return { op: op, cyc: c.cyc, skill: c.r.skillDPS, atk: c.r.atk, dur: c.r.dur };
+  }).sort((a, b) => b.cyc - a.cyc);
+  const max = Math.max(1, rows.length ? rows[0].cyc : 0);
+  const head = '<div class="cmp-row cmp-head"><span class="cmp-rank">名次</span><span>干员</span><span></span>' +
+    '<span class="cmp-num">周期 DPS</span><span class="cmp-num">技能期 DPS</span><span class="cmp-num">面板攻击</span></div>';
+  const body = rows.map((x, i) => {
+    const pct = Math.max(1, x.cyc / max * 100);
+    return '<div class="cmp-row" onclick="openOp(\'' + x.op.id + '\')" title="点击跳到 ' + x.op.name + '">' +
+      '<span class="cmp-rank">' + (i + 1) + '</span>' +
+      '<span class="cmp-name" style="color:' + x.op.color + '">' + x.op.name + '</span>' +
+      '<span class="cmp-barwrap"><span class="cmp-bar" style="width:' + pct.toFixed(1) + '%;background:' + x.op.color + '"></span></span>' +
+      '<span class="cmp-num" style="color:' + x.op.color + '">' + Math.round(x.cyc).toLocaleString() + '</span>' +
+      '<span class="cmp-num">' + (x.dur > 0 ? Math.round(x.skill).toLocaleString() : '—') + '</span>' +
+      '<span class="cmp-num">' + Math.round(x.atk).toLocaleString() + '</span></div>';
+  }).join('');
+  list.innerHTML = head + body;
+  const note = byId('cmp-note');
+  if (note) note.textContent = '最高：' + rows[0].op.name + ' ' + Math.round(rows[0].cyc).toLocaleString() +
+    '　|　最低：' + rows[rows.length - 1].op.name + ' ' + Math.round(rows[rows.length - 1].cyc).toLocaleString();
+}
+
+function openOp(id) {
+  const btn = tabBtn[id];
+  if (btn && btn.onclick) btn.onclick();
+}
+
+/* ===== 全局事件 ===== */
+byId('enemy-def').oninput = () => { byId('boss').value = '-1'; refreshAll(); };
+byId('enemy-res').oninput = () => { byId('boss').value = '-1'; refreshAll(); };
+byId('enemy-hp').oninput = () => { byId('boss').value = '-1'; };
+// 顶部勾选：对当前页显示变化百分比（对照模式）
+['p3', 'a3', 'j2', 'j5', 'a50'].forEach(id => {
+  byId(id).onchange = () => {
+    const cb = byId(id), op = opMap[activeOpId];
+    cb.checked = !cb.checked;                    // 先临时还原，才能取到「变化前」的 DPS
+    const before = calc(op).cyc;
+    cb.checked = !cb.checked;
+    refreshAll();
+    showDelta(op, before);
+  };
+});
+// 层数一致化：开启时把当前页的层数复制到所有页
+byId('synclayers').onchange = () => {
+  if (byId('synclayers').checked) {
+    const src = state[activeOpId].L;
+    OPS.forEach(o => { KEYS.forEach(k => { state[o.id].L[k] = src[k]; }); });
+  }
+  syncInputs();
+  refreshAll();
+};
+// 对照模式关闭时清掉所有页面的对照读数
+byId('cmode').onchange = () => {
+  if (!byId('cmode').checked) OPS.forEach(o => { const el = byId(o.id + '-delta'); if (el) el.textContent = ''; });
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ② 自选干员编译引擎 —— 一般不用改
+   把 ① 区的配置编译成与内置干员同构的 OPS 条目（页签、盟约勾选、装备栏、
+   对比页、曲线、999 层读数都会自动生成）
+   ═══════════════════════════════════════════════════════════════════════════ */
+function _pickNum(v, ver) {                       // 支持 12 或 { init: 4级值, elite: 7级值 }
+  if (v && typeof v === 'object') { const x = ver ? v.elite : v.init; return x == null ? v.init : x; }
+  return v;
+}
+function makeCustomOp(cfg) {
+  const id = 'cu' + (cfg.id || cfg.name);
+  const iv = Number(cfg.iv) || 1.2;
+  const sk = Object.assign({
+    mode: 'manual', initSP: 30, costSP: 40, dur: 20, atk: 0.5, mult: 1,
+    segs: null, aspd: 0, interval: null, shots: null, type: null, replacesAttack: false
+  }, cfg.skill || {});
+  const tr = Object.assign({ atk: 0, aspd: 0, pierce: 0 }, cfg.trait || {});
+  const dot = cfg.dot ? Object.assign({ mult: 0, type: 'arts' }, cfg.dot) : null;
+  let use = (cfg.use || []).filter(k => COV[k]);
+  if (!use.length) use = ['precise'];
+  BASE_IV[id] = iv;                               // 伊比利亚/卡西米尔等"按攻击间隔折算"的效果要用
+
+  const op = {
+    id: id, name: cfg.name, color: cfg.color || '#77dcc6',
+    use: use,
+    defaultOn: (cfg.defaultOn || []).filter(k => COV[k]),
+    extras: cfg.extras || [],
+    slots: !!cfg.slots,
+    auto: sk.mode !== 'manual',
+    overlap: !!sk.replacesAttack,
+    formula: (cfg.formula && cfg.formula.length) ? cfg.formula : ['自选干员：字段说明见文件顶部 ① 区注释'],
+    compute(s, d) {
+      const ver = s._ver ? 1 : 0;
+      const base = Number(_pickNum(cfg.atk, ver)) || 0;
+      const atk = base * (1 + d.atkBonus + (Number(_pickNum(tr.atk, ver)) || 0));
+      const aspd = Number(_pickNum(tr.aspd, ver)) || 0;
+      const pierce = Number(_pickNum(tr.pierce, ver)) || 0;
+      if (pierce) _resCut = Math.max(_resCut, pierce);
+      const ni = interval20(iv, d.aspd + aspd, 3);
+      const nSegs = Math.max(1, Number(cfg.segs) || 1);
+      const hit = (a, mult, segs, type) => {
+        let v = 0;
+        const one = a * mult * d.dmgMult;
+        for (let i = 0; i < segs; i++) v += type === 'true' ? one : type === 'arts' ? applyRes(one) : applyDef(one);
+        return v + arcExtra(segs, a * mult);
+      };
+      const nType = cfg.type || 'phys';
+      const perNormal = hit(atk, 1, nSegs, nType);
+      const dotDPS = dot ? (dot.type === 'true' ? dot.mult * atk
+        : dot.type === 'arts' ? applyRes(dot.mult * atk) : applyDef(dot.mult * atk)) : 0;
+      const normalDPS = perNormal / ni + dotDPS;
+
+      const dur = Number(_pickNum(sk.dur, ver)) || 0;
+      const sA = atk * (1 + (Number(_pickNum(sk.atk, ver)) || 0));
+      const sSegs = Math.max(1, Number(_pickNum(sk.segs, ver)) || nSegs);
+      const sType = sk.type || nType;
+      const si = sk.interval ? interval20(Number(_pickNum(sk.interval, ver)), d.aspd + aspd, 3) : ni;
+      const perSkill = hit(sA, Number(_pickNum(sk.mult, ver)) || 1, sSegs, sType);
+      const regen = sk.mode === 'attack' ? 1 / ni : 1;
+      const initSP = Number(_pickNum(sk.initSP, ver)) || 0;
+      const costSP = Number(_pickNum(sk.costSP, ver)) || 0;
+
+      if (sk.replacesAttack || !(dur > 0)) {
+        return { normalDPS: normalDPS, skillDPS: normalDPS, extra: perSkill - perNormal,
+          initSP: initSP, costSP: costSP, dur: 0, atk: atk, regen: regen };
+      }
+      const shots = Number(_pickNum(sk.shots, ver)) || Math.max(1, Math.floor(dur / si));
+      return { normalDPS: normalDPS, skillDPS: perSkill * shots / dur + dotDPS,
+        initSP: initSP, costSP: costSP, dur: dur, atk: atk, regen: regen };
+    }
+  };
+  if (typeof cfg.compute === 'function') op.compute = cfg.compute;   // 高级模式：自己算
+  return op;
+}
+CUSTOM.forEach(function (cfg) { OPS.push(makeCustomOp(cfg)); });
+
+initBossSelect();
+render();
+if (byId('opcount')) byId('opcount').textContent = OPS.length;
+</script>
+</html>
